@@ -9,7 +9,7 @@
 <title>友情ブレイカーズ - 3D乱闘パーティー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3.0">
+<link rel="stylesheet" href="style.css?v=3.1">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -21,10 +21,13 @@
   <div class="logo"><div class="l1">友情ブレイカーズ</div><div class="l2"><span>3D乱闘パーティー</span></div></div>
   <div class="vertag" id="verTag"></div>
   <div class="panel titlebox">
+    <button class="accchip" id="bAcc"></button>
     <div><label class="lab">プレイヤー名</label><input id="name" class="txt" maxlength="10" placeholder="なまえ"></div>
     <button class="btn" id="bSolo">CPUと遊ぶ（ひとりで）</button>
     <button class="btn pink" id="bHost">オンラインの部屋を作る</button>
     <div class="row"><input id="roomIn" class="txt" maxlength="5" placeholder="部屋コード"><button class="btn cyan" id="bJoin" style="flex:0 0 auto">参加</button></div>
+    <div class="row onl"><button class="btn small yel" id="bRooms"><span data-ico="dice"></span>公開部屋をさがす</button><button class="btn small" id="bRank" style="background:#f43f5e;color:#fff"><span data-ico="trophy"></span>ランクマッチ</button><button class="btn small white" id="bBoard"><span data-ico="star"></span>ランキング</button></div>
+    <div class="hubst" id="hubSt"></div>
     <div class="err" id="tErr"></div>
     <div class="row"><button class="btn white small" id="bHelp">操作説明</button><button class="btn white small" id="bRules">ルール説明</button><button class="btn white small" id="bSet">設定</button></div>
     <div class="row mobrow"><button class="btn white small logbtn" id="bLog"><span data-ico="scroll"></span>更新履歴 <b class="lver" id="logVerBtn"></b><span class="newdot hidden" id="logNew">NEW</span></button><button class="btn white small" id="bMobile"></button><button class="btn white small hidden" id="bFull" style="flex:0 0 auto">全画面</button></div>
@@ -153,6 +156,42 @@
   <div id="itemCats"></div>
 </div></div>
 
+<!-- 部屋を作る -->
+<div id="mkRoom" class="ov hidden"><div class="panel" style="width:min(520px,94vw)">
+  <div class="h1">オンラインの部屋を作る</div>
+  <label class="lab">公開設定</label>
+  <div class="pubpick"><button class="pp on" data-v="1"><b>公開</b><small>「公開部屋をさがす」に出て、だれでも参加できる</small></button><button class="pp" data-v="0"><b>非公開</b><small>部屋コードを知っている人だけが入れる</small></button></div>
+  <label class="lab" style="margin-top:10px">部屋の名前</label><input id="roomName" class="txt" maxlength="20">
+  <div class="row" style="margin-top:12px"><button class="btn small white" data-close>やめる</button><button class="btn pink" id="bMkGo">部屋を作る</button></div>
+</div></div>
+
+<!-- 公開部屋一覧 -->
+<div id="roomsOv" class="ov hidden"><div class="panel" style="width:min(760px,95vw);max-height:90vh;display:flex;flex-direction:column">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="dice" data-size="32"></span>公開部屋</div>
+    <div style="flex:0 0 auto;display:flex;gap:8px"><button class="btn small white" id="bRoomsRe"><span data-ico="reset"></span>更新</button><button class="btn small" data-close>とじる</button></div></div>
+  <div class="tiny" id="roomsSt"></div>
+  <div class="roomlist" id="roomList"></div>
+</div></div>
+
+<!-- アカウント -->
+<div id="accOv" class="ov hidden"><div class="panel" style="width:min(640px,95vw);max-height:92vh;overflow:auto">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="heart" data-size="32"></span>アカウント</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
+  <div id="accBody"></div>
+</div></div>
+
+<!-- ランクマッチ -->
+<div id="rankOv" class="ov hidden"><div class="panel" style="width:min(560px,95vw)">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="trophy" data-size="32"></span>ランクマッチ</div><button class="btn small" id="bRankClose" style="flex:0 0 auto">とじる</button></div>
+  <div id="rankBody"></div>
+</div></div>
+
+<!-- ランキング -->
+<div id="lbOv" class="ov hidden"><div class="panel" style="width:min(680px,95vw);max-height:92vh;display:flex;flex-direction:column">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="star" data-size="32"></span>ランキング</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
+  <div class="tiny" id="lbSt"></div>
+  <div class="lblist" id="lbList"></div>
+</div></div>
+
 <!-- 更新履歴 -->
 <div id="changelog" class="ov hidden"><div class="panel logpanel">
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="scroll" data-size="34"></span>更新履歴</div>
@@ -213,17 +252,19 @@
   <div class="tiny" id="resNote" style="text-align:center;margin-top:8px"></div>
 </div></div>
 
-<script src="vendor/three.min.js?v=3.0"></script>
-<script src="vendor/peerjs.min.js?v=3.0"></script>
-<script src="js/data.js?v=3.0"></script>
-<script src="js/settings.js?v=3.0"></script>
-<script src="js/sim.js?v=3.0"></script>
-<script src="js/ai.js?v=3.0"></script>
-<script src="js/audio.js?v=3.0"></script>
-<script src="js/render.js?v=3.0"></script>
-<script src="js/net.js?v=3.0"></script>
-<script src="js/changelog.js?v=3.0"></script>
-<script src="js/icons.js?v=3.0"></script>
-<script src="js/main.js?v=3.0"></script>
+<script src="vendor/three.min.js?v=3.1"></script>
+<script src="vendor/peerjs.min.js?v=3.1"></script>
+<script src="js/data.js?v=3.1"></script>
+<script src="js/settings.js?v=3.1"></script>
+<script src="js/sim.js?v=3.1"></script>
+<script src="js/ai.js?v=3.1"></script>
+<script src="js/audio.js?v=3.1"></script>
+<script src="js/render.js?v=3.1"></script>
+<script src="js/net.js?v=3.1"></script>
+<script src="js/account.js?v=3.1"></script>
+<script src="js/hub.js?v=3.1"></script>
+<script src="js/changelog.js?v=3.1"></script>
+<script src="js/icons.js?v=3.1"></script>
+<script src="js/main.js?v=3.1"></script>
 </body>
 </html>

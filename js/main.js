@@ -77,15 +77,7 @@
 
   // ---------- タイトル ----------
   $('bSolo').onclick = () => { Sfx.init(); saveName(); S.role = 'solo'; openSelect(() => enterLobby()); };
-  $('bHost').onclick = async () => {
-    Sfx.init(); saveName(); $('tErr').textContent = '部屋を作っています…';
-    try {
-      const code = await Net.host();
-      S.role = 'host'; S.code = code; $('tErr').textContent = '';
-      setupHostNet();
-      openSelect(() => enterLobby());
-    } catch (e) { $('tErr').textContent = e.message || String(e); Net.close(); }
-  };
+  $('bHost').onclick = () => { Sfx.init(); saveName(); $('roomName').value = (S.name || 'プレイヤー') + 'の部屋'; show('mkRoom'); };
   $('bJoin').onclick = async () => {
     Sfx.init(); saveName();
     const code = $('roomIn').value.trim().toUpperCase();
@@ -264,7 +256,7 @@
       const me = L.members.find((m) => m.key === 'me');
       if (me) { me.char = S.char; me.name = S.name; } else L.members.unshift({ key: 'me', name: S.name, char: S.char });
     }
-    screen('lobby'); renderLobby(); pushLobby();
+    screen('lobby'); renderLobby(); pushLobby(); rankAutoStart();
   }
   function pushLobby() { if (S.role === 'host') Net.broadcast({ t: 'lobby', L: lobbyPublic() }); }
   function lobbyPublic() {
@@ -306,9 +298,11 @@
     $('lbTitle').textContent = S.role === 'solo' ? 'CPU戦の準備' : isHost ? 'ロビー（あなたがホスト）' : 'ロビー';
     show('codeBox', S.role !== 'solo');
     $('code').textContent = S.code || '-----';
-    show('hostOpts', isHost);
+    show('hostOpts', isHost && !S.ranked);
+    show('rulePick', isHost && !S.ranked);
     show('teamOpts', isHost && team);
-    $('bStart').classList.toggle('hidden', !isHost);
+    $('bStart').classList.toggle('hidden', !isHost || !!S.ranked);
+    if (S.ranked) $('lbTitle').textContent = 'ランクマッチ vs ' + S.ranked.opp.n + '（レート' + S.ranked.opp.r + '）';
     const badge = (t) => (team ? `<div class="tbadge" style="background:${GD.TEAMS[t].css}">${GD.TEAMS[t].name}チーム</div>` : '');
     const tstyle = (t) => (team ? `style="border-color:${GD.TEAMS[t].css};box-shadow:0 0 0 3px ${GD.TEAMS[t].css}55"` : '');
     const canClick = (key) => team && (isHost || key === myKey);
@@ -454,7 +448,7 @@
   }
   // ロビーの帯からすぐ選べるプリセット
   function renderRulePick() {
-    const sel = $('rulePick'), L = S.lobby, can = S.role !== 'client';
+    const sel = $('rulePick'), L = S.lobby, can = S.role !== 'client' && !S.ranked;
     show('rulePick', can);
     if (!can) return;
     const PS = allPresets(), cur = matchPreset(L);
@@ -514,7 +508,7 @@
         if (ex) { ex.name = String(d.name || '?').slice(0, 10); if (CHARS[d.char]) ex.char = d.char; renderLobby(); pushLobby(); return; }
         if (S.lobby.members.length >= 8) { Net.send(pid, { t: 'full' }); return; }
         S.lobby.members.push({ key: pid, name: String(d.name || '?').slice(0, 10), char: CHARS[d.char] ? d.char : 'kenken', team: smallestTeam() });
-        renderLobby(); pushLobby(); Sfx.play('pickup');
+        renderLobby(); pushLobby(); Sfx.play('pickup'); rankAutoStart();
         toast(d.name + ' が参加しました' + (S.mode === 'game' && !S.ended ? '（次の試合から）' : ''));
       } else if (d.t === 'team') {
         if (S.lobby.mode && !(S.mode === 'game' && !S.ended)) cycleTeam(pid);
@@ -535,6 +529,7 @@
       const i = S.lobby.members.findIndex((m) => m.key === pid);
       if (i >= 0) { toast(S.lobby.members[i].name + ' が抜けました'); S.lobby.members.splice(i, 1); }
       if (S.game) { const p = S.game.players.find((x) => x.id === S.peerMap.get(pid)); if (p && !p.bot) { p.bot = true; p.cpu = 2; p.name += '(CPU)'; } }
+      if (S.ranked && S.game && !S.game.over) S.game.finish({ type: 'win', winners: [S.myPid], text: '相手が抜けたので、あなたの勝ち！' });
       if (S.vote) { delete S.vote.votes[pid]; voteUpdate(); }
       renderLobby(); pushLobby();
     }
@@ -580,7 +575,14 @@
       } else if (d.t === 'busy') { $('tErr').textContent = 'その部屋は試合中です。終わるまで待ってね'; toTitle(true); }
       else if (d.t === 'full') { $('tErr').textContent = '部屋が満員です'; toTitle(true); }
     });
-    Net.on('leave', () => { toast('ホストとの接続が切れました', 3500); toTitle(); });
+    Net.on('leave', () => {
+      if (S.ranked && S.mode === 'game' && !S.ended && Account.get()) { // ランクで相手が抜けたら勝ち
+        try { localStorage.removeItem('yb_rpend'); } catch (e) { /* noop */ }
+        const ch = Account.applyResult(S.ranked.opp.r, 1, { opp: S.ranked.opp.n, char: S.char });
+        toast(`相手が抜けたので勝ち扱い（+${ch ? ch.diff : 0}）`, 3500); Hub.pushMe(); accChip();
+      } else toast('ホストとの接続が切れました', 3500);
+      toTitle();
+    });
   }
 
   // ---------- マップ投票 ----------
@@ -688,6 +690,7 @@
     beginGameView();
   }
   function beginGameView() {
+    if (S.ranked && Account.get()) try { localStorage.setItem('yb_rpend', JSON.stringify({ r: S.ranked.opp.r, n: S.ranked.opp.n })); } catch (e) { /* noop */ }
     S.mode = 'game'; S.ended = false; S.acc = 0; S.netAcc = 0; S.simLast = null; S.evQ = [];
     SCREENS.forEach((s) => show(s, false)); show('result', false);
     show('hud'); Render.clear();
@@ -704,6 +707,8 @@
   function endGameView() { show('touch', false); show('rotate', false); touchReset(); clearInterval(S.resTimer); $('arrows').innerHTML = ''; arrowEls.clear(); show('hud', false); show('result', false); show('gamechu', false); $('vig').className = ''; document.body.classList.remove('kyouki'); Sfx.bgm(false); }
   function toTitle(keepErr) {
     if (!keepErr) $('tErr').textContent = '';
+    if (S.role === 'host' && S.pub && S.code) Hub.unregisterRoom(S.code);
+    S.pub = false; if (S.ranked) rankCancel();
     Net.close();
     S.mode = 'title'; S.role = 'solo'; S.game = null; S.lobby.members = []; S.ended = false;
     S.vote = null; S.voteView = null; clearInterval(S.voteTimer);
@@ -1094,18 +1099,21 @@
     if (document.pointerLockElement) document.exitPointerLock();
     show('pause', false);
     $('resT').textContent = res.text;
+    if (!$('resRank')) { const d = document.createElement('div'); d.id = 'resRank'; d.className = 'resrank hidden'; $('resT').after(d); }
+    show('resRank', false); rankResult(res, s);
     const tm = s.ru && s.ru.mo === 'time';
     const rows = s.p.filter((p) => !p.mi || !p.e).slice().sort((a, b) => (res.winners.includes(b.id) - res.winners.includes(a.id)) || (tm ? ((b.sc | 0) - (a.sc | 0)) : (a.e - b.e) || (b.l - a.l)) || (b.k - a.k));
     $('resTb').innerHTML = `<tr><th>#</th>${s.tmode ? '<th>チーム</th>' : ''}<th>プレイヤー</th><th>キャラ</th><th>撃墜</th><th>落下</th><th>${tm ? 'スコア' : 'ストック'}</th></tr>` + rows.map((p, i) => `<tr class="${res.winners.includes(p.id) ? 'win' : ''}"><td>${i + 1}</td>${s.tmode ? `<td><span class="tbadge" style="position:static;background:${GD.TEAMS[p.tm].css}">${GD.TEAMS[p.tm].name}</span></td>` : ''}<td>${esc(p.n)}</td><td>${CHARS[p.c].name}</td><td>${p.k}</td><td>${(p.k - (p.sc | 0))}</td><td>${tm ? ((p.sc > 0 ? '+' : '') + (p.sc | 0)) : p.e ? '脱落' : p.l}</td></tr>`).join('');
     const isHost = S.role !== 'client';
-    $('bResLobby').classList.toggle('hidden', !isHost);
+    $('bResLobby').classList.toggle('hidden', !isHost || !!S.ranked);
     $('bResLobby').textContent = S.role === 'solo' ? 'もう一回！' : 'すぐロビーへ';
-    $('bResTitle').textContent = S.role === 'solo' ? 'タイトルへ' : S.role === 'host' ? '部屋を閉じる' : '部屋を抜ける';
+    $('bResTitle').textContent = S.role === 'solo' || S.ranked ? 'タイトルへ' : S.role === 'host' ? '部屋を閉じる' : '部屋を抜ける';
     setTimeout(() => show('result'), 1200);
     Sfx.bgm(false);
     // オンラインでは部屋はそのまま。少ししたら全員ロビーへ戻る
     clearInterval(S.resTimer);
-    if (S.role !== 'solo') {
+    if (S.ranked) $('resNote').textContent = 'ランクマッチ終了！「タイトルへ」からもう一度マッチングできます';
+    else if (S.role !== 'solo') {
       const until = performance.now() + 11200;
       const tick = () => {
         const left = Math.ceil((until - performance.now()) / 1000);
@@ -1116,7 +1124,7 @@
     } else $('resNote').textContent = '';
   }
   function backToLobby() { clearInterval(S.resTimer); endGameView(); S.mode = 'lobby'; S.game = null; enterLobby(); }
-  $('bResTitle').onclick = () => { if (S.role === 'host' && !confirm('部屋を閉じますか？（みんなの接続が切れます）')) return; toTitle(); };
+  $('bResTitle').onclick = () => { if (S.role === 'host' && !S.ranked && !confirm('部屋を閉じますか？（みんなの接続が切れます）')) return; toTitle(); };
   $('bResLobby').onclick = () => backToLobby();
 
   // ---------- メインループ ----------
@@ -1225,6 +1233,169 @@
   try { show('logNew', localStorage.getItem('yb_logSeen') !== logLatest()); } catch (e) { /* noop */ }
   $('verTag').textContent = logLatest() ? 'v' + logLatest() : '';
   $('logVerBtn').textContent = logLatest() ? 'v' + logLatest() : '';
+  // ---------- 公開部屋・アカウント・ランクマッチ・ランキング（サーバーなし）----------
+  const RANK_RULES = { ...RULE_DEF, mode: 'stime', stock: 3, time: 6, sd: true };
+  function accChip() {
+    const a = Account.get();
+    if (!a) { $('bAcc').innerHTML = `${ICON('plus', 20)}<span>アカウントを作る</span><small>ランクマッチ・ランキングに参加</small>`; return; }
+    const t = Account.tier(a.r);
+    $('bAcc').innerHTML = `<span class="tierb" style="background:${t.color}">${t.name}</span><span><b>${esc(a.name)}</b> レート ${Math.round(a.r)}</span><small>${a.w}勝 ${a.l}敗${a.d ? ' ' + a.d + '分' : ''}</small>`;
+  }
+  function hubLine() {
+    const st = Hub.status, v = Hub.view;
+    $('hubSt').innerHTML = st === 'online' ? `<i class="dot on"></i>オンライン：${v.online || 1}人がゲームを開いています${v.rooms.length ? `・公開部屋 ${v.rooms.length}` : ''}${v.q ? `・ランク待ち ${v.q}人` : ''}` : st === 'connecting' ? '<i class="dot"></i>オンラインにつないでいます…' : '<i class="dot off"></i>オフライン（公開部屋・ランクマッチは使えません）';
+  }
+  Hub.on('status', () => { hubLine(); if (!$('roomsOv').classList.contains('hidden')) renderRooms(); if (!$('rankOv').classList.contains('hidden')) renderRank(); });
+  Hub.on('rooms', () => { hubLine(); if (!$('roomsOv').classList.contains('hidden')) renderRooms(); if (!$('rankOv').classList.contains('hidden')) renderRank(); });
+  Hub.on('lb', () => { if (!$('lbOv').classList.contains('hidden')) renderBoard(); });
+  // 部屋を作る（公開／非公開）
+  let mkPub = 1;
+  $('mkRoom').querySelectorAll('.pp').forEach((b) => (b.onclick = () => { mkPub = +b.dataset.v; $('mkRoom').querySelectorAll('.pp').forEach((x) => x.classList.toggle('on', x === b)); Sfx.play('click'); }));
+  $('bMkGo').onclick = async () => {
+    show('mkRoom', false); saveName(); $('tErr').textContent = '部屋を作っています…';
+    try {
+      const code = await Net.host();
+      S.role = 'host'; S.code = code; S.pub = !!mkPub; S.roomName = ($('roomName').value.trim() || S.name + 'の部屋').slice(0, 20); $('tErr').textContent = '';
+      setupHostNet(); openSelect(() => enterLobby());
+    } catch (e) { $('tErr').textContent = e.message || String(e); Net.close(); }
+  };
+  // 公開部屋をハブに知らせ続ける
+  setInterval(() => {
+    if (S.role !== 'host' || !S.pub || S.ranked) return;
+    const L = S.lobby;
+    Hub.registerRoom({ code: S.code, name: S.roomName, host: S.name, n: L.members.length, mode: (L.mode ? 'チーム戦' : '個人戦') + (L.cpu ? `・CPU${L.cpu}` : ''), rule: ruleSummary(L).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), st: S.mode === 'game' && !S.ended ? 'game' : 'lobby' });
+  }, 4000);
+  function renderRooms() {
+    const v = Hub.view;
+    $('roomsSt').innerHTML = Hub.status === 'online' ? `${v.online || 1}人がゲームを開いています。部屋は「オンラインの部屋を作る」→「公開」で作れます。` : 'オンラインにつないでいます…（ネット接続を確認してください）';
+    $('roomList').innerHTML = v.rooms.length ? v.rooms.map((r) => `<div class="roomc ${r.st === 'game' ? 'busy' : ''}"><div class="rn"><b>${esc(r.name)}</b><small>ホスト：${esc(r.host)}・${esc(r.mode)}</small><small class="rr2">${esc(r.rule)}</small></div>
+      <div class="rc"><span class="rcnt">${r.n}/8</span><span class="rst">${r.st === 'game' ? '試合中' : 'ロビー'}</span><button class="btn small cyan" data-code="${esc(r.code)}" ${r.n >= 8 ? 'disabled' : ''}>参加</button></div></div>`).join('')
+      : `<div class="empty">${ICON('dice', 48)}<b>公開部屋はまだありません</b><small>自分で作って、友達やほかの人を待ってみよう</small><button class="btn small pink" id="bRoomsMk">公開部屋を作る</button></div>`;
+    $('roomList').querySelectorAll('[data-code]').forEach((b) => (b.onclick = () => { show('roomsOv', false); $('roomIn').value = b.dataset.code; $('bJoin').click(); }));
+    const mk = $('bRoomsMk'); if (mk) mk.onclick = () => { show('roomsOv', false); $('bHost').click(); };
+  }
+  $('bRooms').onclick = () => { Sfx.init(); Hub.start(); Hub.refresh(); renderRooms(); show('roomsOv'); };
+  $('bRoomsRe').onclick = () => { Hub.refresh(); Sfx.play('click'); renderRooms(); };
+  // アカウント
+  function renderAcc() {
+    const a = Account.get(), B = $('accBody');
+    if (!a) {
+      B.innerHTML = `<p class="tiny">アカウントは<b>このブラウザに保存</b>されます（サーバーには送りません）。ランクマッチのレートと戦績が記録され、ランキングに載ります。別の端末へは「引っ越しコード」で移せます。</p>
+        <label class="lab">名前</label><input id="accName" class="txt" maxlength="10" value="${esc(S.name)}"><div class="row" style="margin-top:10px"><button class="btn pink" id="accMk">アカウントを作る</button></div>
+        <details style="margin-top:14px"><summary class="lab">引っ越しコードで復元する</summary><textarea id="accCode" class="txt" rows="3" style="width:100%"></textarea><button class="btn small" id="accRestore">復元する</button></details>`;
+      $('accMk').onclick = async () => { try { await Account.create($('accName').value.trim() || S.name); S.name = Account.get().name; $('name').value = S.name; saveName(); Sfx.play('pickup'); toast('アカウントを作りました！', 1400); accChip(); renderAcc(); Hub.start(); Hub.pushMe(); } catch (e) { toast(e.message, 2500); } };
+      $('accRestore').onclick = async () => { try { await Account.restore($('accCode').value); toast('復元しました', 1200); accChip(); renderAcc(); Hub.pushMe(); } catch (e) { toast(e.message || 'コードが正しくありません', 2500); } };
+      return;
+    }
+    const t = Account.tier(a.r), nx = t.next ? `次の${Account.tier(t.next).name}まで あと${t.next - Math.round(a.r)}` : '最高ランク！';
+    const pct = t.next ? Math.round(((a.r - t.min) / (t.next - t.min)) * 100) : 100;
+    B.innerHTML = `<div class="acccard"><div class="tierbig" style="background:${t.color}">${ICON('trophy', 40)}<b>${t.name}</b></div><div class="accinfo"><div class="an"><input id="accName2" class="txt" maxlength="10" value="${esc(a.name)}"><button class="linkb" id="accRen">名前を変える</button></div>
+        <div class="ar">レート <b>${Math.round(a.r)}</b>（最高 ${Math.round(a.best || a.r)}）</div><div class="tbar"><i style="width:${pct}%;background:${t.color}"></i></div><small>${nx}</small>
+        <div class="ast"><span><b>${a.g}</b>試合</span><span><b>${a.w}</b>勝</span><span><b>${a.l}</b>敗</span><span><b>${a.g ? Math.round((a.w / a.g) * 100) : 0}%</b>勝率</span><span><b>${a.ko || 0}</b>撃墜</span></div></div></div>
+      <div class="lab" style="margin-top:12px">最近のランクマッチ</div>
+      <div class="hist">${(a.hist || []).length ? a.hist.slice(0, 10).map((h) => `<div class="hr ${h.res === 1 ? 'w' : h.res === 0 ? 'l' : 'd'}"><b>${h.res === 1 ? '勝ち' : h.res === 0 ? '負け' : '引分'}</b><span>vs ${esc(h.opp)}（${h.oppR}）</span><span>${h.c && CHARS[h.c] ? CHARS[h.c].name : ''}</span><span class="dr">${h.after - h.before >= 0 ? '+' : ''}${h.after - h.before}</span></div>`).join('') : '<div class="tiny">まだありません。ランクマッチで遊ぶとここに出ます</div>'}</div>
+      <details style="margin-top:12px"><summary class="lab">引っ越しコード（別の端末へアカウントを移す）</summary><p class="tiny">このコードを別の端末の「引っ越しコードで復元する」に貼ると同じアカウントになります。<b>人に教えると乗っ取られる</b>ので注意。</p><textarea class="txt" rows="3" style="width:100%" readonly id="accCodeOut">${Account.backup()}</textarea><button class="btn small" id="accCopy">コピー</button></details>
+      <div class="row" style="margin-top:12px"><button class="linkb" id="accDel">${ICON('trash', 16)}このブラウザからアカウントを消す</button></div>`;
+    $('accRen').onclick = () => { Account.rename($('accName2').value.trim()); S.name = Account.get().name; $('name').value = S.name; saveName(); accChip(); Hub.pushMe(); toast('名前を変えました', 1000); };
+    $('accCopy').onclick = () => { const t2 = $('accCodeOut'); t2.select(); try { navigator.clipboard.writeText(t2.value); } catch (e) { document.execCommand('copy'); } toast('コピーしました', 1000); };
+    $('accDel').onclick = () => { if (!confirm('アカウントを消しますか？引っ越しコードを控えていないと元に戻せません')) return; Account.remove(); accChip(); renderAcc(); };
+  }
+  $('bAcc').onclick = () => { Sfx.init(); renderAcc(); show('accOv'); };
+  // ランキング
+  function renderBoard() {
+    const L = (Hub.view.lb || []).slice().sort((a, b) => b.r - a.r), me = Account.get();
+    $('lbSt').textContent = Hub.status === 'online' ? `ランクマッチをしたことがある人が、レートの高い順に並びます（${L.length}人）` : 'オフライン：前に見たランキングを表示しています';
+    const mi = me ? L.findIndex((e) => e.id === me.id) : -1;
+    $('lbList').innerHTML = L.length ? `<table class="lbt"><tr><th>順位</th><th>名前</th><th>ランク</th><th>レート</th><th>戦績</th></tr>${L.map((e, i) => { const t = Account.tier(e.r); return `<tr class="${me && e.id === me.id ? 'me' : ''}"><td class="rk">${i < 3 ? ICON('trophy', 18) : ''}${i + 1}</td><td><b>${esc(e.n)}</b></td><td><span class="tierb" style="background:${t.color}">${t.name}</span></td><td><b>${e.r}</b></td><td>${e.w}勝${e.l}敗</td></tr>`; }).join('')}</table>`
+      : `<div class="empty">${ICON('star', 48)}<b>まだだれもいません</b><small>ランクマッチで1試合するとランキングに載ります</small></div>`;
+    if (me && mi < 0 && L.length) $('lbSt').textContent += '（あなたはランクマッチで1試合するとランキングに載ります）';
+  }
+  $('bBoard').onclick = () => { Sfx.init(); Hub.start(); Hub.refresh(); renderBoard(); show('lbOv'); };
+  // ランクマッチ
+  let rq = null; // 待っている状態
+  function renderRank() {
+    const a = Account.get(), B = $('rankBody');
+    if (!a) { B.innerHTML = `<p>ランクマッチにはアカウントが必要です（このブラウザに保存されるだけで、登録やメールは不要）。</p><button class="btn pink" id="rkAcc">アカウントを作る</button>`; $('rkAcc').onclick = () => { show('rankOv', false); renderAcc(); show('accOv'); }; return; }
+    const t = Account.tier(a.r);
+    const rule = `1対1・3機・6分（時間切れは残りストック、同点はサドンデス）・アイテム少なめ`;
+    if (!rq) {
+      B.innerHTML = `<div class="acccard sm"><div class="tierbig" style="background:${t.color}">${ICON('trophy', 32)}<b>${t.name}</b></div><div class="accinfo"><div class="ar"><b>${esc(a.name)}</b>　レート <b>${Math.round(a.r)}</b></div><small>${a.w}勝 ${a.l}敗</small></div></div>
+        <p class="tiny">レートが近い人と自動でマッチします。勝つとレートが上がり、負けると下がります。<br>ルール：${rule}</p>
+        <div class="tiny">${Hub.status === 'online' ? `いまランク待ちの人：${Hub.view.q || 0}人` : 'オンラインにつないでいます…'}</div>
+        <button class="btn pink big" id="rkGo" ${Hub.status === 'online' ? '' : 'disabled'}>マッチングを始める</button>`;
+      $('rkGo').onclick = async () => { if (!(await Hub.queue())) return; rq = { at: Date.now() }; Sfx.play('pickup'); renderRank(); };
+    } else {
+      const sec = Math.floor((Date.now() - rq.at) / 1000);
+      B.innerHTML = `<div class="mmwait"><div class="spin"></div><b>${rq.found ? '対戦相手が見つかりました！' : '対戦相手をさがしています…'}</b><small>${rq.found ? `vs ${esc(rq.found.n)}（レート ${rq.found.r}）　部屋につないでいます…` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}　・ランク待ち ${Hub.view.q || 0}人`}</small></div>
+        ${rq.found ? '' : '<button class="btn white" id="rkStop">やめる</button>'}`;
+      const sb = $('rkStop'); if (sb) sb.onclick = () => { Hub.unqueue(); rq = null; renderRank(); };
+    }
+  }
+  setInterval(() => { if (rq && !rq.found && !$('rankOv').classList.contains('hidden')) renderRank(); }, 1000);
+  $('bRank').onclick = () => { Sfx.init(); Hub.start(); renderRank(); show('rankOv'); };
+  $('bRankClose').onclick = () => { if (rq && !rq.found) { Hub.unqueue(); rq = null; } show('rankOv', false); };
+  Hub.on('match', async (m) => {
+    if (!rq || rq.found) return;
+    rq.found = m.opp; renderRank(); Sfx.play('phase');
+    S.ranked = { opp: m.opp, code: m.code, host: m.host };
+    try {
+      if (m.host) {
+        await Net.host(m.code);
+        S.role = 'host'; S.code = m.code; S.pub = false; setupHostNet();
+        S.rankBak = { rules: S.lobby.rules, items: S.lobby.items, itemRate: S.lobby.itemRate, cpu: S.lobby.cpu, mode: S.lobby.mode };
+        Object.assign(S.lobby, { rules: { ...RANK_RULES }, lives: 3, items: GD.SPAWN_ITEMS.slice(), itemRate: 1, cpu: 0, mode: 0 });
+        S.rankWait = setTimeout(() => { if (S.ranked && S.lobby.members.length < 2) { toast('相手がつながりませんでした', 2500); toTitle(); } }, 30000);
+      } else {
+        setupClientNet();
+        let ok = false;
+        for (let i = 0; i < 10 && !ok && S.ranked; i++) { try { await Net.join(m.code); ok = true; } catch (e) { Net.close(); setupClientNet(); await new Promise((r) => setTimeout(r, 1500)); } }
+        if (!ok) throw new Error('相手の部屋につながりませんでした');
+        S.role = 'client'; S.code = m.code;
+      }
+      show('rankOv', false); rq = null;
+      if (m.host) openSelect(() => enterLobby());
+      else { openSelect((c) => { Net.sendHost({ t: 'char', char: c }); screen('lobby'); renderLobby(); }); Net.sendHost({ t: 'hello', name: S.name, char: S.char, acc: Account.get() && Account.get().id }); }
+    } catch (e) { toast(e.message || '接続できませんでした', 2500); Net.close(); toTitle(); }
+  });
+  // 試合中に抜けたら負け扱い（切断・タブを閉じた場合は次に開いたとき）
+  function rankPenalty() {
+    let p = null; try { p = JSON.parse(localStorage.getItem('yb_rpend') || 'null'); localStorage.removeItem('yb_rpend'); } catch (e) { /* noop */ }
+    if (!p || !Account.get()) return;
+    const ch = Account.applyResult(p.r, 0, { opp: p.n });
+    if (ch) { toast(`ランクマッチを途中で抜けたので負け扱い（${ch.diff}）`, 3000); accChip(); Hub.pushMe(); }
+  }
+  setTimeout(rankPenalty, 1500);
+  function rankCancel() {
+    clearTimeout(S.rankWait); clearTimeout(S.rankStart);
+    rankPenalty();
+    if (S.rankBak) { Object.assign(S.lobby, S.rankBak); S.lobby.lives = S.lobby.rules.stock; S.rankBak = null; }
+    S.ranked = null; rq = null; show('rankOv', false);
+  }
+  // ランクマッチ：2人そろったら自動で開始
+  function rankAutoStart() {
+    if (!S.ranked || S.role !== 'host' || S.mode === 'game') return;
+    clearTimeout(S.rankStart);
+    if (S.lobby.members.length < 2 || !S.lobby.members.some((m) => m.key === 'me')) return;
+    clearTimeout(S.rankWait);
+    toast('対戦相手がそろいました！8秒後に始まります', 2500);
+    S.rankStart = setTimeout(() => { if (S.ranked && S.lobby.members.length >= 2 && S.mode !== 'game') $('bStart').click(); }, 8000);
+  }
+  // 結果でレートを更新
+  function rankResult(res, s) {
+    if (!S.ranked || !Account.get()) return;
+    try { localStorage.removeItem('yb_rpend'); } catch (e) { /* noop */ }
+    const me = s.p.find((p) => p.id === S.myPid);
+    const r = res.type === 'draw' || !res.winners.length ? 0.5 : res.winners.includes(S.myPid) ? 1 : 0;
+    const ch = Account.applyResult(S.ranked.opp.r, r, { opp: S.ranked.opp.n, ko: me ? me.k : 0, char: S.char });
+    if (!ch) return;
+    const t = Account.tier(ch.after), t0 = Account.tier(ch.before);
+    $('resRank').innerHTML = `<span class="tierb" style="background:${t.color}">${t.name}</span> レート ${ch.before} → <b>${ch.after}</b> <b class="${ch.diff >= 0 ? 'up' : 'down'}">${ch.diff >= 0 ? '+' : ''}${ch.diff}</b>${t.name !== t0.name ? `<b class="rankup">${ch.after > ch.before ? 'ランクアップ！' : 'ランクダウン…'}</b>` : ''}`;
+    show('resRank', true); Hub.pushMe(); accChip();
+  }
+  accChip(); hubLine();
+  // ゲームを開いたらオンラインにつなぐ（公開部屋の受付をみんなで回すため）
+  setTimeout(() => Hub.start(), 800);
+  window.addEventListener('pagehide', () => { try { Hub.stop(); } catch (e) { /* noop */ } });
   // タブを閉じたらすぐ切断を知らせる
   window.addEventListener('pagehide', () => { try { Net.close(); } catch (e) { /* noop */ } });
   Settings.apply();

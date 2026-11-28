@@ -30,19 +30,19 @@ window.Net = (function () {
     for (let i = 0; i < 5; i++) s += cs[(Math.random() * cs.length) | 0];
     return s;
   }
-  function host() {
+  function host(fixed) {
     return new Promise((res, rej) => {
       role = 'host';
-      const c = code();
+      const c = fixed || code();
       peer = new Peer(PREFIX + c, peerOpts());
       const to = setTimeout(() => rej(new Error('接続サーバーに繋がりません（ネット接続を確認してください）')), 12000);
       peer.on('open', () => { clearTimeout(to); res(c); });
-      peer.on('error', (e) => { clearTimeout(to); if (e.type === 'unavailable-id') { peer.destroy(); host().then(res, rej); } else { fire('error', e); rej(e); } });
+      peer.on('error', (e) => { clearTimeout(to); if (e.type === 'unavailable-id' && !fixed) { peer.destroy(); host().then(res, rej); } else { fire('error', e); rej(e); } });
       peer.on('connection', (conn) => {
         conn.on('open', () => { conns.set(conn.peer, conn); fire('join', conn.peer); });
         conn.on('data', (d) => fire('data', conn.peer, d));
-        conn.on('close', () => { conns.delete(conn.peer); fire('leave', conn.peer); });
-        conn.on('error', () => { conns.delete(conn.peer); fire('leave', conn.peer); });
+        const gone = () => { if (conns.get(conn.peer) !== conn) return; conns.delete(conn.peer); fire('leave', conn.peer); }; // 自分で閉じたときは知らせない
+        conn.on('close', gone); conn.on('error', gone);
       });
       peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* noop */ } });
     });
@@ -56,7 +56,8 @@ window.Net = (function () {
         hostConn = peer.connect(PREFIX + roomCode.toUpperCase().trim(), { serialization: 'json', reliable: true });
         hostConn.on('open', () => { clearTimeout(to); res(); });
         hostConn.on('data', (d) => fire('data', 'host', d));
-        hostConn.on('close', () => fire('leave', 'host'));
+        const hc = hostConn;
+        hostConn.on('close', () => { if (hostConn === hc) fire('leave', 'host'); });
         hostConn.on('error', (e) => fire('error', e));
       });
       peer.on('error', (e) => { clearTimeout(to); if (e.type === 'peer-unavailable') rej(new Error('その部屋は見つかりません')); else rej(e); });
@@ -67,8 +68,8 @@ window.Net = (function () {
   function broadcast(d) { for (const c of conns.values()) if (c.open) c.send(d); }
   function kick(pid) { const c = conns.get(pid); conns.delete(pid); try { if (c) c.close(); } catch (e) { /* noop */ } }
   function close() {
-    try { if (peer) peer.destroy(); } catch (e) { /* noop */ }
-    peer = null; role = null; conns.clear(); hostConn = null;
+    const p = peer; peer = null; role = null; conns.clear(); hostConn = null;
+    try { if (p) p.destroy(); } catch (e) { /* noop */ }
   }
-  return { on, kick, host, join, send, sendHost, broadcast, close, get role() { return role; }, get count() { return conns.size; }, get myId() { return peer ? peer.id : null; } };
+  return { peerOpts, PREFIX, on, kick, host, join, send, sendHost, broadcast, close, get role() { return role; }, get count() { return conns.size; }, get myId() { return peer ? peer.id : null; } };
 })();
