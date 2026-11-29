@@ -222,14 +222,14 @@ window.Sim = (function () {
       return out;
     }
     setGimmick(g) {
-      this.gimmick = g;
+      this.gimmick = g; this.gimT = this.t || 0;
       for (const t of this.tiles) { t.top = t.base; if (!t.gone) t.on = true; t.shake = 0; t.blink = 0; }
       this.say('ギミック：' + GIMMICKS[g].name, '#7dd3fc');
     }
     updateStage(dt) {
       const g = this.gimmick;
       if (g === 'wind' && this.tick % 480 === 0) this.windDir = rnd() * Math.PI * 2;
-      if (g === 'rack') for (const t of this.tiles) if (!t.gone) t.top = t.base + Math.max(0, Math.sin(this.t * 0.8 + t.i * 0.7 + t.j * 0.4)) * 1.4;
+      if (g === 'rack') { const amp = Math.min(1, ((this.t || 0) - (this.gimT || 0)) / 2.5); for (const t of this.tiles) if (!t.gone) t.top = t.base + Math.max(0, Math.sin(this.t * 0.8 + t.i * 0.7 + t.j * 0.4)) * 1.4 * amp; } // 始まりはゆっくり持ち上げる
       if (g === 'crumble') {
         if (this.tick % 90 === 0) {
           const c = this.tiles.filter((t) => t.on && !t.gone && t.shake <= 0);
@@ -1251,6 +1251,11 @@ window.Sim = (function () {
         if (p.onPlat >= 0 && s.top < p.y - 0.05) continue;
         if ((inside || d < R * 0.6) && p.vy <= 0.01 && oy >= s.top - 0.25 && p.y <= s.top + 0.02) {
           p.y = s.top; p.vy = 0; p.ground = true; p.groundTile = s.tile || null;
+          continue;
+        }
+        // 上がってきた床にめり込んだら上に乗せる（床が上下するステージで落ちないように）
+        if (inside && s.tile && p.vy <= 0.5 && p.y < s.top && p.y > s.top - 1.6 && oy > s.top - 1.6) {
+          p.y = s.top; p.vy = Math.max(0, p.vy); p.ground = true; p.groundTile = s.tile;
           continue;
         }
         // 横の押し出し
