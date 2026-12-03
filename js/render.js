@@ -672,6 +672,7 @@ window.Render = (function () {
     { const b = M(new THREE.CapsuleGeometry(0.28, 0.4, 6, 14), toon(0xfda4af, { e: 0x4c0519 }), 0, 0.5, 0, cathy); ol(b, 1.07);
       for (const s of [-1, 1]) { M(new THREE.SphereGeometry(0.06, 8, 6), toon(0x15121f), 0.1 * s, 0.68, 0.25, cathy); M(new THREE.CircleGeometry(0.04, 10), new THREE.MeshBasicMaterial({ color: 0xff6b8b, transparent: true, opacity: 0.6 }), 0.17 * s, 0.6, 0.27, cathy); }
       cathy.position.set(-1.0, 0, -0.6); }
+    const bubble = M(new THREE.SphereGeometry(1.15, 24, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.95, 0, root); bubble.visible = false;
     // ムキムキのG
     const gbug = new THREE.Group(); root.add(gbug); gbug.visible = false;
     { const b = M(new THREE.SphereGeometry(0.6, 14, 10), std(0x5b3417, { r: 0.2, m: 0.3 }), 0, 0, 0, gbug); b.scale.set(1, 0.5, 1.5);
@@ -689,7 +690,7 @@ window.Render = (function () {
     if (OPT.tagScale) { tag.scale.multiplyScalar(OPT.tagScale); tag.position.y = 2.6; }
     scene.add(root);
     let hsh = 0; for (const c of key) hsh = (hsh * 31 + c.charCodeAt(0)) % 997;
-    return { root, inner, body, bodyMat, arms, legs, eyes, brows, mouth, mouthO, scythe, stars, mt, bike, chair, cathy, gbug, hold, holdType: null, glow, tag, tagStr: '', squash: 1, lastGr: 1, walk: 0, alpha: 1, ko: 0, key, blinkOff: hsh / 997 * 4 };
+    return { root, inner, body, bodyMat, arms, legs, eyes, brows, mouth, mouthO, scythe, stars, mt, bike, chair, cathy, bubble, gbug, hold, holdType: null, glow, tag, tagStr: '', squash: 1, lastGr: 1, walk: 0, alpha: 1, ko: 0, key, blinkOff: hsh / 997 * 4 };
   }
   // ゲーミングチェア（乗り物と持ちアイテムで共用）
   function buildChairModel(g, k) {
@@ -837,6 +838,28 @@ window.Render = (function () {
       for (const z of [-0.08, 0.08]) { const r = M(new THREE.TorusGeometry(0.085, 0.012, 6, 18), std(0x1c1a24), 0, 0, z, g); }
       Cz(0.03, 0.01, 0.1, steel, 0, 0, 0.28, 8);
       if (type === 'sst2') for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const sp = M(new THREE.ConeGeometry(0.025, 0.09, 6), std(0x1c1a24, { m: 0.6 }), Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0, g); sp.rotation.z = a - Math.PI / 2; }
+    } else if (type === 'hammer') { // ピコピコハンマー：赤い蛇腹のヘッドと黄色い柄
+      const head = new THREE.Group(); head.position.set(0, 0, 0.42); g.add(head);
+      const red = std(0xef4444, { r: 0.4 }), yel = std(0xfacc15, { r: 0.5 });
+      const hc = M(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 18), red, 0, 0, 0, head); hc.rotation.z = Math.PI / 2; ol(hc, 1.06);
+      for (const sx of [-1, 1]) { const cap = M(new THREE.CylinderGeometry(0.19, 0.19, 0.05, 18), yel, 0.19 * sx, 0, 0, head); cap.rotation.z = Math.PI / 2; }
+      for (let i = -2; i <= 2; i++) { const r = M(new THREE.TorusGeometry(0.172, 0.012, 6, 18), std(0xb91c1c), i * 0.055, 0, 0, head); r.rotation.y = Math.PI / 2; }
+      Cz(0.035, 0.035, 0.55, yel, 0, 0, 0.1); Cz(0.05, 0.05, 0.12, std(0x2563eb), 0, 0, -0.18);
+    } else if (type === 'bomb') { // 黒い丸ボムと導火線
+      const b = M(new THREE.SphereGeometry(0.2, 18, 14), std(0x1f2937, { r: 0.35, m: 0.3 }), 0, 0, 0, g); ol(b, 1.07);
+      M(new THREE.CylinderGeometry(0.07, 0.08, 0.07, 12), std(0x6b7280, { m: 0.7, r: 0.3 }), 0, 0.2, 0, g);
+      const fuse = M(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), std(0xd6c08a), 0.03, 0.29, 0, g); fuse.rotation.z = -0.4;
+      const sp = M(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb020 }), 0.07, 0.36, 0, g); g.userData.spark = sp;
+      const hl = M(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }), -0.08, 0.08, 0.14, g); hl.scale.set(1, 1.5, 0.5);
+    } else if (type === 'banana') { // バナナの皮（4枚に開いた皮）
+      const yel = std(0xfacc15, { r: 0.55 }), br = std(0x6b4f1d);
+      M(new THREE.SphereGeometry(0.07, 10, 8), yel, 0, 0.03, 0, g);
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const pe = M(new THREE.CapsuleGeometry(0.045, 0.18, 4, 8), yel, Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, g); pe.rotation.set(Math.sin(a) * 1.35, 0, -Math.cos(a) * 1.35); pe.scale.z = 0.55; ol(pe, 1.1); }
+      M(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 6), br, 0, 0.11, 0, g);
+    } else if (type === 'barrier') { // 青く光る盾
+      const sh = M(new THREE.SphereGeometry(0.24, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.5, transparent: true, opacity: 0.75, roughness: 0.15, side: THREE.DoubleSide }), 0, 0, 0, g); sh.rotation.x = -Math.PI / 2; sh.scale.z = 0.45;
+      const ring = M(new THREE.TorusGeometry(0.24, 0.025, 8, 24), std(0xe0f2fe, { m: 0.8, r: 0.2 }), 0, 0, 0, g); ol(ring, 1.1);
+      M(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0.1, g);
     } else { const u = B(0.16, 0.06, 0.36, std(I.color, { e: I.color, m: 0.2 }), 0, 0, 0); ol(u, 1.08); }
     g.traverse((o) => { if (o.isMesh && o.material !== outlineMat) o.castShadow = true; });
     return g;
@@ -1205,6 +1228,40 @@ window.Render = (function () {
     addFx(g, big ? 0.28 : 0.18, (f, k) => { g.children.forEach((c) => (c.material.opacity = k * 0.85)); arc.scale.setScalar(1 + (1 - k) * 0.35); g.children.slice(1).forEach((c) => (c.position.z += 0.12)); });
     if (big) wave(e.x + Math.sin(e.yw) * 1.4, e.y + 0.1, e.z + Math.cos(e.yw) * 1.4, e.f ? 2.2 : 1.6, col);
   }
+  // 強攻撃のエフェクト（技ごとに違う）
+  function hvFx(e) {
+    const add = (o, life, upd) => addFx(o, life, upd);
+    const mat = (c, op = 0.85) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fx = Math.sin(e.yw), fz = Math.cos(e.yw);
+    const lines = (g, n, col, len, dir) => { for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), mat(col, 0.8)); l.position.set((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 0.6); l.userData.d = dir; g.add(l); } };
+    if (e.kd === 'smash') {
+      const g = new THREE.Group(); g.position.set(e.x + fx * 0.8, e.y + 1.0, e.z + fz * 0.8); g.rotation.y = e.yw;
+      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 32), mat(i ? 0xffb347 : 0xfff1a8)); r.position.z = 0.4 + i * 0.55; r.userData.i = i; g.add(r); }
+      lines(g, 8, 0xffd27a, 1.4, 1);
+      add(g, 0.32, (f, k) => g.children.forEach((c) => { c.material.opacity = k * 0.9; if (c.userData.i !== undefined) c.scale.setScalar(1 + (1 - k) * (1.5 + c.userData.i)); else c.position.z += 0.18; }));
+      wave(e.x + fx * 1.6, e.y + 0.05, e.z + fz * 1.6, 2.4, 0xff9a3b);
+    } else if (e.kd === 'upper') {
+      const g = new THREE.Group(); g.position.set(e.x + fx * 0.7, e.y + 0.4, e.z + fz * 0.7); g.rotation.y = e.yw;
+      const arc = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 28, 1, -0.3, 2.2), mat(0xfde047)); arc.rotation.y = Math.PI / 2; arc.position.y = 0.6; g.add(arc);
+      for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), mat(0xfff7c2, 0.8)); l.position.set((Math.random() - 0.5) * 1.0, 0.8 + Math.random(), (Math.random() - 0.5) * 0.6); l.userData.u = 1; g.add(l); }
+      add(g, 0.35, (f, k) => g.children.forEach((c) => { c.material.opacity = k * 0.9; if (c.userData.u) c.position.y += 0.15; else c.scale.setScalar(1 + (1 - k) * 0.4); }));
+    } else if (e.kd === 'spin') {
+      const g = new THREE.Group(); g.position.set(e.x, e.y + 0.75, e.z);
+      for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(1.4 + i * 0.5, 1.75 + i * 0.5, 40, 1, 0, Math.PI * 1.6), mat(i ? 0xf9a8d4 : 0xf472b6)); r.rotation.x = -Math.PI / 2; g.add(r); }
+      add(g, 0.4, (f, k) => { g.rotation.y -= 0.35; g.children.forEach((c) => { c.material.opacity = k * 0.85; c.scale.setScalar(1 + (1 - k) * 0.3); }); });
+      wave(e.x, e.y, e.z, 3.2, 0xf472b6);
+    } else if (e.kd === 'meteor') {
+      const g = new THREE.Group(); g.position.set(e.x + fx * 0.6, e.y + 0.6, e.z + fz * 0.6); g.rotation.y = e.yw;
+      const arc = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.5, 28, 1, Math.PI, 2.0), mat(0xc4b5fd)); arc.rotation.y = Math.PI / 2; g.add(arc);
+      for (let i = 0; i < 8; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.4, 0.06), mat(0xa78bfa, 0.8)); l.position.set((Math.random() - 0.5) * 1.2, -0.5 - Math.random(), 0.4 + (Math.random() - 0.5) * 0.6); l.userData.u = 1; g.add(l); }
+      add(g, 0.35, (f, k) => g.children.forEach((c) => { c.material.opacity = k * 0.9; if (c.userData.u) c.position.y -= 0.22; else c.scale.setScalar(1 + (1 - k) * 0.4); }));
+    } else if (e.kd === 'tackle') {
+      const g = new THREE.Group(); g.position.set(e.x, e.y + 0.9, e.z); g.rotation.y = e.yw;
+      lines(g, 10, 0x7dd3fc, 1.8, -1);
+      add(g, 0.3, (f, k) => g.children.forEach((c) => { c.material.opacity = k * 0.8; c.position.z -= 0.2; }));
+      for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd6c7a8, transparent: true, opacity: 0.6, depthWrite: false })); d.position.set(e.x - fx * (0.4 + i * 0.3) + (Math.random() - 0.5) * 0.5, e.y + 0.2, e.z - fz * (0.4 + i * 0.3) + (Math.random() - 0.5) * 0.5); add(d, 0.5, (f, k) => { d.material.opacity = k * 0.6; d.scale.setScalar(1 + (1 - k) * 1.5); d.position.y += 0.01; }); }
+    }
+  }
   function wave(x, y, z, r, col) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: col || 0xffffff, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.15, z);
@@ -1315,7 +1372,7 @@ window.Render = (function () {
     const oldTM = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
     for (const k of keys) {
       const m = itemMesh(k); sc.add(m);
-      if (['monitor', 'goreisan', 'detox', 'energy'].includes(k)) m.rotation.set(0.15, -0.45, 0); else if (k === 'chair') m.rotation.set(0.1, -0.7, 0); else m.rotation.set(0.25, -1.25, 0);
+      if (['monitor', 'goreisan', 'detox', 'energy', 'bomb', 'banana', 'barrier'].includes(k)) m.rotation.set(0.15, -0.45, 0); else if (k === 'chair') m.rotation.set(0.1, -0.7, 0); else m.rotation.set(0.25, -1.25, 0);
       const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()).length();
       cm.position.set(c.x + sz * 0.25, c.y + sz * 0.35, c.z + sz * 1.8); cm.lookAt(c);
       renderer.render(sc, cm);
@@ -1420,7 +1477,9 @@ window.Render = (function () {
       seenP.add(p[0]);
       let m = projMeshes.get(p[0]);
       if (!m) { m = itemMesh(p[1]); scene.add(m); projMeshes.set(p[0], m); }
-      m.position.set(p[2], p[3], p[4]); m.rotation.x += dt * 12;
+      m.position.set(p[2], p[3], p[4]);
+      if (!p[5]) m.rotation.x += dt * 12; else m.rotation.x *= 0.8;
+      if (p[1] === 'bomb') { const f = p[6] || 0, bl = f < 0.5 ? 18 : 8; m.scale.setScalar(1 + (Math.sin(now * bl) > 0 ? 0.15 : 0) * (f < 0.8 ? 1 : 0.4)); if (m.userData.spark) m.userData.spark.scale.setScalar(0.7 + Math.random() * 0.8); }
     });
     for (const [id, m] of projMeshes) if (!seenP.has(id)) { scene.remove(m); freeObj(m); projMeshes.delete(id); }
 
@@ -1465,6 +1524,7 @@ window.Render = (function () {
       else if (e.k === 'djump') { wave(e.x, e.y, e.z, 1.6, 0xffffff); const ch = chars.get(e.id); if (ch) ch.flip = 0.4; }
       else if (e.k === 'smash') { const ch = chars.get(e.id); if (ch) ch.trail = Math.min(1.6, e.p / 25); shake = Math.max(shake, Math.min(0.8, e.p / 60)); }
       else if (e.k === 'swing') swoosh(e);
+      else if (e.k === 'hvfx') hvFx(e);
       else if (e.k === 'splash') splashFx(e);
       else if (e.k === 'erupt') eruptFx(e);
       else if (e.k === 'bolt') boltFx(e);
@@ -1546,6 +1606,7 @@ window.Render = (function () {
     ch.inner.position.y = p.mt ? 1.05 : bf.bike ? 0.5 : bf.chair ? 0.5 : 0;
     ch.inner.scale.setScalar(p.mt ? 0.85 : 1);
     ch.cathy.visible = p.ca > 0;
+    ch.bubble.visible = !!bf.barrier; if (bf.barrier) { ch.bubble.material.opacity = (bf.barrier < 1.5 && Math.sin(now * 20) > 0 ? 0.05 : 0.2) + Math.sin(now * 6) * 0.04; ch.bubble.rotation.y += dt; }
     if (ch.cathy.visible) ch.cathy.position.y = Math.abs(Math.sin(now * 5)) * 0.2;
     ch.gbug.visible = !!p.gB; if (p.gB) { ch.gbug.rotation.y += dt * 3; }
     // 着地スクワッシュ
@@ -1595,30 +1656,47 @@ window.Render = (function () {
       reach = 1 + 0.5 * e; lean = 0.22 * e; fistS = 1 + 0.35 * e;
     } else ch.lastCharged = false;
     if (p.ch > 0.35) { twist = (p.ps ? -1 : 1) * 0.4; lean = -0.1; ch.lastCharged = true; }
-    // 強攻撃：技ごとのモーション
-    let hvSpin = null;
+    // 強攻撃：技ごとのモーション（溜め → 技 → 戻り）
+    let hvSpin = null, hvFlip = null, hvTilt = 0;
+    ch.legs.forEach((l) => { l.rotation.z *= 0.7; l.scale.y += (1 - l.scale.y) * 0.3; });
     if (p.hv > 0) {
       punching = true;
-      const q = p.hq || 0, up = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
-      if (p.hv === 1) { // スマッシュ：大きく振りかぶって両拳で叩き込む
-        const w = q < 0.45 ? q / 0.45 : 1, hit = q < 0.45 ? 0 : Math.min(1, (q - 0.45) / 0.15);
-        la = ra = up(0.9 * w, -1.8, hit); lz = -0.3; rz = 0.3; twist = up(-0.6 * w, 0.4, hit); lean = up(-0.25 * w, 0.4, hit); reach = 1 + 0.5 * hit; fistS = 1 + 0.6 * hit;
-      } else if (p.hv === 2) { // アッパー：下から突き上げる
-        const t = Math.min(1, q / 0.35);
-        if (p.ps) { la = up(0.9, -3.0, t); ra = 0.4; } else { ra = up(0.9, -3.0, t); la = 0.4; }
-        twist = (p.ps ? 1 : -1) * 0.4 * t; lean = up(0.35, -0.3, t); reach = 1 + 0.4 * t; fistS = 1.3;
-        R.position.y += Math.sin(Math.min(1, q / 0.5) * Math.PI) * 0.45;
-      } else if (p.hv === 3) { // 回し蹴り：腕を広げて一回転
-        la = ra = -0.3; lz = 1.45; rz = -1.45; hvSpin = q * Math.PI * 2.2;
-        ch.legs[0].rotation.x = -1.3 * Math.sin(Math.min(1, q * 1.4) * Math.PI);
-      } else if (p.hv === 4) { // メテオ：両手を組んで振り下ろす
-        const t = Math.min(1, q / 0.4);
-        la = ra = up(-3.0, 0.3, t); lz = -0.15; rz = 0.15; lean = up(-0.3, 0.7, t); fistS = 1.4;
-      } else if (p.hv === 5) { // タックル：肩から突っ込む
-        la = ra = 0.7; lz = 0.3; rz = -0.3; lean = 0.75; twist = 0.5;
+      const q = p.hq || 0, up = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t)), ease = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+      if (p.hv === 1) { // スマッシュ：体を大きくひねって溜め、踏み込んで片腕を突き出す
+        const w = ease(q / 0.45), hit = ease((q - 0.45) / 0.12);
+        const back = 0.9 * w * (1 - hit);
+        if (p.ps) { la = up(-0.2 + back, -1.9, hit); ra = 0.6; } else { ra = up(-0.2 + back, -1.9, hit); la = 0.6; }
+        twist = (p.ps ? 1 : -1) * up(-0.9 * w, 0.6, hit); lean = up(-0.15 * w, 0.5, hit); reach = 1 + 0.75 * hit; fistS = 1 + 0.9 * hit;
+        ch.inner.scale.y *= 1 - 0.12 * w * (1 - hit);
+        ch.legs[0].rotation.x = up(0, -0.9, hit); ch.legs[1].rotation.x = up(0.3 * w, 0.6, hit); ch.legs[0].scale.y = 1 + 0.3 * hit;
+      } else if (p.hv === 2) { // アッパー：しゃがんで溜め → 拳を突き上げて跳ぶ
+        const c = ease(q / 0.25), t = ease((q - 0.2) / 0.3);
+        if (p.ps) { la = up(0.6 * c, -3.1, t); ra = up(0, 0.5, t); } else { ra = up(0.6 * c, -3.1, t); la = up(0, 0.5, t); }
+        lz = p.ps ? 0.05 : 0.4; rz = p.ps ? -0.4 : -0.05;
+        twist = (p.ps ? 1 : -1) * 0.5 * t; lean = up(0.35 * c, -0.35, t); reach = 1 + 0.55 * t; fistS = 1.5;
+        ch.inner.scale.y *= 1 - 0.25 * c * (1 - t);
+        R.position.y += Math.sin(Math.min(1, Math.max(0, (q - 0.2) / 0.8)) * Math.PI) * 0.9;
+        ch.legs[0].rotation.x = ch.legs[1].rotation.x = up(0, 0.6, t);
+      } else if (p.hv === 3) { // 回し蹴り：体を傾けて片足を横に伸ばし、2回転
+        const t = ease(q / 0.85);
+        la = ra = -0.2; lz = 1.55; rz = -1.55;
+        hvSpin = t * Math.PI * 4; hvTilt = 0.4 * Math.sin(Math.min(1, q * 1.2) * Math.PI);
+        ch.legs[0].rotation.z = 1.5 * Math.sin(Math.min(1, q * 1.3) * Math.PI); ch.legs[0].rotation.x = -0.3; ch.legs[0].scale.y = 1 + 1.1 * Math.sin(Math.min(1, q * 1.3) * Math.PI);
+        ch.legs[1].rotation.x = 0.15;
+      } else if (p.hv === 4) { // メテオ：前宙して両手を組み、振り下ろす
+        const f = ease(q / 0.5), d = ease((q - 0.45) / 0.2);
+        hvFlip = -f * Math.PI * 2;
+        la = ra = up(-3.0, 0.4, d); lz = -0.25; rz = 0.25; fistS = 1.4; lean = up(0, 0.8, d);
+        ch.legs[0].rotation.x = ch.legs[1].rotation.x = up(0.9 * (1 - d), -0.2, d);
+      } else if (p.hv === 5) { // タックル：低く構えて肩から突っ込む
+        const t = ease(q / 0.2);
+        la = ra = up(0, 0.9, t); lz = 0.35; rz = -0.35; lean = up(0, 1.05, t); twist = 0.55 * t;
+        ch.legs[0].rotation.x = Math.sin(now * 30) * 1.1; ch.legs[1].rotation.x = -Math.sin(now * 30) * 1.1;
       }
     }
-    if (p.it && GD.ITEMS[p.it].weapon && p.it !== 'monitor') { ra = -1.45; la = -1.3; lz = -0.5; }
+    if (p.it && GD.ITEMS[p.it].weapon && p.it !== 'monitor' && p.it !== 'hammer') { ra = -1.45; la = -1.3; lz = -0.5; }
+    // ハンマー：両手で振りかぶって叩き下ろす
+    if (p.hm > 0) { const q = 1 - p.hm / 0.42; punching = true; la = ra = q < 0.6 ? -3.1 * (q / 0.6) : -3.1 + ((q - 0.6) / 0.4) * 2.6; lz = -0.1; rz = 0.1; lean = q < 0.6 ? -0.25 * (q / 0.6) : 0.45; }
     if (p.sn > 0) { la = -2.8 + Math.sin(now * 8) * 0.4; ra = -2.8 + Math.cos(now * 8) * 0.4; }
     if (p.gby) { la = -2.8 + Math.sin(now * 25) * 0.6; ra = -2.8 + Math.cos(now * 25) * 0.6; }
     const armK = Math.min(1, dt * (punching ? 40 : 22));
@@ -1628,7 +1706,7 @@ window.Render = (function () {
     if (CP) { if (pa === Rr) { reach = CP.rr; oReach = CP.lr; } else { reach = CP.lr; oReach = CP.rr; } }
     pa.piv.scale.y += (reach - pa.piv.scale.y) * armK; oa.piv.scale.y += (oReach - oa.piv.scale.y) * armK;
     pa.f.scale.setScalar(pa.f.scale.x + (fistS - pa.f.scale.x) * armK); oa.f.scale.setScalar(oa.f.scale.x + (1 - oa.f.scale.x) * armK);
-    if (hvSpin !== null) ch.inner.rotation.y = hvSpin;
+    if (hvSpin !== null) { ch.inner.rotation.y = hvSpin; ch.inner.rotation.z = hvTilt; }
     else if (CP && Math.abs(CP.twist) > 1.2) ch.inner.rotation.y = CP.twist; // 回転は直接
     else ch.inner.rotation.y += (twist - ch.inner.rotation.y) * Math.min(1, dt * (punching ? 30 : 12));
     if (CP) { R.position.y += CP.hop; ch.inner.scale.y *= CP.sq; if (CP.shake) { R.position.x += (Math.random() - 0.5) * CP.shake * 2; R.position.z += (Math.random() - 0.5) * CP.shake * 2; } }
@@ -1636,6 +1714,7 @@ window.Render = (function () {
     L.piv.rotation.z += (lz - L.piv.rotation.z) * Math.min(1, dt * 15); Rr.piv.rotation.z += (rz - Rr.piv.rotation.z) * Math.min(1, dt * 15);
     // 頭突き
     if (p.hd > 0) ch.inner.rotation.x = Math.sin((1 - p.hd / 0.3) * Math.PI) * 0.7;
+    if (hvFlip !== null) ch.inner.rotation.x = hvFlip + (p.hq > 0.5 ? 0.6 : 0);
     // 二段ジャンプの宙返り
     if (ch.flip > 0) { ch.flip -= dt; ch.inner.rotation.x = -(1 - ch.flip / 0.4) * Math.PI * 2; }
     // 強く吹っ飛んだときの軌跡

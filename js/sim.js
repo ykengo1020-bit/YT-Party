@@ -443,6 +443,7 @@ window.Sim = (function () {
         }
       }
       if (t.buffs.rhythmrev) { heroAdd = 0; kb *= 0.35; }
+      if (t.buffs.barrier) { heroAdd *= 0.3; kb *= 0.4; this.emit({ k: 'guard', x: t.x, y: t.y + 1, z: t.z }); }
       if (t.buffs.mt) { t.mtHP -= heroAdd; heroAdd *= 0.5; if (t.mtHP <= 0) { delete t.buffs.mt; this.emit({ k: 'txt', id: t.id, s: 'MT大破！', c: '#f87171' }); this.emit({ k: 'boom', x: t.x, y: t.y + 1, z: t.z }); } }
       if (t.ledge) { t.ledge = null; t.ledgeCD = 0.6; }
       if (t.grab) this.release(t, false);
@@ -680,6 +681,9 @@ window.Sim = (function () {
         case 'goreisan': p.st = {}; this.emit({ k: 'txt', id: p.id, s: '五苓散！', c: '#fef3c7' }); break;
         case 'energy': p.buffs.energy = 15; p.buffs.shake = 3; this.emit({ k: 'txt', id: p.id, s: 'エナドリ！', c: '#a3e635' }); break;
         case 'chair': p.buffs.chair = 3; this.emit({ k: 'txt', id: p.id, s: 'ゲーミングチェア突進！', c: '#ef4444' }); break;
+        case 'bomb': this.proj.push({ id: this.nextId++, k: 'bomb', type: 'bomb', x: p.x + fx, y: p.y + 1.3, z: p.z + fz, vx: fx * 10 + p.vx * 0.4, vy: 7, vz: fz * 10 + p.vz * 0.4, own: p.id, life: 4, fuse: 1.4 }); this.emit({ k: 'sfx', n: 'swing' }); break;
+        case 'banana': this.proj.push({ id: this.nextId++, k: 'banana', type: 'banana', x: p.x - fx * 1.3, y: p.y + 0.6, z: p.z - fz * 1.3, vx: -fx * 1.5, vy: 1, vz: -fz * 1.5, own: p.id, life: 20, safe: 2.5 }); break;
+        case 'barrier': p.buffs.barrier = 6; this.emit({ k: 'txt', id: p.id, s: 'バリア！', c: '#38bdf8' }); break;
         case 'lan': this.proj.push({ id: this.nextId++, k: 'lan', x: p.x + fx, y: p.y + 1.3, z: p.z + fz, vx: fx * 18, vy: 2.5, vz: fz * 18, own: p.id, life: 2 }); break;
         case 'sst': case 'sst2': {
           if (!this.mars || this.mars.repel) { this.emit({ k: 'txt', id: p.id, s: 'Marsがいない', c: '#9ca3af' }); return; }
@@ -1156,7 +1160,20 @@ window.Sim = (function () {
           this.emit({ k: 'sfx', n: any ? 'hit2' : 'swing2' });
           if (any) { p.ammo--; if (p.ammo <= 0) p.item = null; }
         }
+        else if (weapon === 'hammer' && eUse && p.fireCD <= 0 && !(p.hamT > 0)) { p.hamT = 0.42; p.hamHit = false; p.fireCD = 0.8; p.yaw = lerpAngle(p.yaw, inp.ay, 0.7); this.emit({ k: 'sfx', n: 'swing2' }); }
       } else p.srT = 0;
+      // ハンマー：振りかぶって（0.25秒）叩き下ろす
+      if (p.hamT > 0) {
+        p.hamT -= dt;
+        if (!p.hamHit && p.hamT < 0.17) {
+          p.hamHit = true; let any = false;
+          this.emit({ k: 'wave', x: p.x + Math.sin(p.yaw) * 1.2, y: p.y + 0.1, z: p.z + Math.cos(p.yaw) * 1.2, r: 2, c: 0xfde047 });
+          for (const q of this.targetsInFront(p, 1.8, 0.2)) { const ok = this.hit(q, p, 20, 7.5 * this.powerMul(p), q.x - p.x, q.z - p.z, 1.15, { unblock: true }); if (ok) { q.vx *= 0.45; q.vz *= 0.45; } any = ok || any; }
+          if (this.marsInFront(p, 1.9)) { this.damageMars(p, 3); any = true; }
+          this.emit({ k: 'sfx', n: any ? 'hit2' : 'swing' });
+          if (any) { this.emit({ k: 'txt', id: p.id, s: 'ピコッ！', c: '#fde047' }); if (p.item === 'hammer') { p.ammo--; if (p.ammo <= 0) p.item = null; } }
+        }
+      }
 
       // パンチ（いつでも素手）
       if (act && !p.guard && !this.disabled(p, 'punch')) {
@@ -1215,6 +1232,7 @@ window.Sim = (function () {
         p.hvKind = kind; p.hvT = D.dur; p.hvHit = false; p.heavyCD = D.cd; p.punchT = 0; p.combo = 0;
         p.yaw = lerpAngle(p.yaw, inp.ay, 0.7);
         if (kind === 'meteor') { p.vy = Math.max(p.vy, 2.5); }
+        if (kind === 'tackle') this.emit({ k: 'hvfx', kd: 'tackle', x: p.x, y: p.y, z: p.z, yw: p.yaw });
         this.emit({ k: 'sfx', n: 'swing2' });
         if (kind !== 'smash') this.emit({ k: 'txt', id: p.id, s: D.name, c: D.col });
       }
@@ -1228,8 +1246,7 @@ window.Sim = (function () {
           const cands = p.hvKind === 'spin' ? this.targetsInFront(p, D.r, -2) : this.targetsInFront(p, D.r, D.cos);
           if (p.hvKind !== 'tackle' || cands.length) {
             p.hvHit = true;
-            if (p.hvKind === 'spin') this.emit({ k: 'wave', x: p.x, y: p.y + 0.6, z: p.z, r: 3.2, c: 0xf472b6 });
-            else this.emit({ k: 'swing', id: p.id, s: p.punchSide, c: 1, f: 1, x: p.x, y: p.y, z: p.z, yw: p.yaw });
+            if (p.hvKind !== 'tackle') this.emit({ k: 'hvfx', kd: p.hvKind, x: p.x, y: p.y, z: p.z, yw: p.yaw });
             let any = false;
             const pm = this.powerMul(p);
             for (const q of cands) {
@@ -1441,6 +1458,38 @@ window.Sim = (function () {
         pr.life -= dt; pr.vy += GRAV * dt * 0.5;
         pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.z += pr.vz * dt;
         let done = pr.life <= 0 || pr.y < KILL_Y;
+        if (pr.k === 'bomb' || pr.k === 'banana') {
+          if (!pr.rest) pr.vy += GRAV * dt * 0.8; // 重いので早く落ちる
+          // 床で止まる
+          if (pr.vy <= 0) for (const s of this.solids()) if (Math.abs(pr.x - s.x) < s.w && Math.abs(pr.z - s.z) < s.d && pr.y < s.top + 0.15 && pr.y > s.top - 0.7) { pr.y = s.top + 0.12; pr.vy = 0; pr.vx *= 0.85; pr.vz *= 0.85; pr.rest = 1; break; }
+          if (pr.k === 'bomb') {
+            pr.fuse -= dt;
+            if (pr.fuse <= 0 || (pr.y < KILL_Y)) {
+              const own = this.players.find((x) => x.id === pr.own);
+              if (pr.y > KILL_Y) {
+                this.emit({ k: 'boom', x: pr.x, y: pr.y, z: pr.z }); this.emit({ k: 'wave', x: pr.x, y: pr.y + 0.2, z: pr.z, r: 3.4, c: 0xff7a1a });
+                for (const q of this.players) { if (q.elim || q.respawn > 0) continue; const d = Math.hypot(q.x - pr.x, q.y + 0.8 - pr.y, q.z - pr.z); if (d < 3.4) this.hit(q, q === own ? null : own, 18 * (1 - d / 6), 6 + 4 * (1 - d / 3.4), q.x - pr.x + (rnd() - 0.5) * 0.1, q.z - pr.z + (rnd() - 0.5) * 0.1, 0.6, { unblock: true }); }
+                if (this.mars && Math.hypot(this.mars.x - pr.x, this.mars.z - pr.z) < 3.6) this.damageMars(own, 3);
+              }
+              this.proj.splice(i, 1); continue;
+            }
+            continue; // ボムは当たっても止まらず、時間で爆発
+          }
+          // バナナ：踏んだらすべる
+          pr.safe = Math.max(0, (pr.safe || 0) - dt);
+          if (pr.rest) for (const q of this.players) {
+            if (q.elim || q.respawn > 0 || !q.ground || (q.id === pr.own && pr.safe > 0)) continue;
+            if (len2(q.x - pr.x, q.z - pr.z) < 0.7 && Math.abs(q.y - pr.y) < 0.6) {
+              const sp = Math.max(4, len2(q.vx, q.vz));
+              q.vx = (q.vx / (len2(q.vx, q.vz) || 1)) * sp * 1.6; q.vz = (q.vz / (len2(q.vx, q.vz) || 1)) * sp * 1.6; q.vy = 5;
+              q.ground = false; q.hitstun = Math.max(q.hitstun, 0.9); q.stun = Math.max(q.stun, 0.6); q.hero = Math.min(999, q.hero + 4);
+              this.emit({ k: 'txt', id: q.id, s: 'すってーん！', c: '#facc15' }); this.emit({ k: 'sfx', n: 'hit' });
+              done = true; break;
+            }
+          }
+          if (done || pr.life <= 0 || pr.y < KILL_Y) this.proj.splice(i, 1);
+          continue;
+        }
         for (const q of this.players) {
           if (done || q.id === pr.own || q.elim || q.respawn > 0) continue;
           if (this.ally(this.players.find((x) => x.id === pr.own), q)) continue;
@@ -1469,13 +1518,13 @@ window.Sim = (function () {
         tl: this.tiles.map((t) => (t.none ? -200 : t.gone ? -99 : t.on ? r2(t.top) : -50) + (t.shake > 0 ? 1000 : 0) + (t.blink > 2 || (t.warn && !t.gone) || t.erupt ? 2000 : 0)),
         bx: this.boxes.map((b) => [r2(b.x), r2(b.z), b.w, b.d, r2(b.top), r2(b.bot)]),
         it: this.items.map((i) => [i.id, i.type, r2(i.x), r2(i.y), r2(i.z)]),
-        pr: this.proj.map((p) => [p.id, p.k === 'lan' ? 'lan' : p.type, r2(p.x), r2(p.y), r2(p.z)]),
+        pr: this.proj.map((p) => [p.id, p.k === 'lan' ? 'lan' : p.type, r2(p.x), r2(p.y), r2(p.z), p.rest ? 1 : 0, p.k === 'bomb' ? r2(p.fuse) : 0]),
         m: this.mars ? { hp: r2(this.mars.hp), sc: this.mars.sc, tr: this.mars.true ? 1 : 0, fl: this.mars.flash > 0 ? 1 : 0, sl: r2(this.mars.slam), dn: this.mars.down > 0 ? 1 : 0, os: r2(this.mars.oshimai), age: r2(this.t - this.mars.t0) } : null,
         p: this.players.map((p) => ({
           id: p.id, n: p.name, c: p.char, tm: p.team, x: r2(p.x), y: r2(p.y), z: r2(p.z), yw: r2(p.yaw), vy: r2(p.vy),
           h: Math.round(p.hero), l: p.lives, tp: p.tp, k: p.kills, sc: p.kills - p.falls, tk: p.ticket, tkp: p.ticketProg,
           e: p.elim ? 1 : 0, rs: p.respawn > 0 ? r2(p.respawn) : 0, inv: p.inv > 0 ? 1 : 0, mi: p.minion ? 1 : 0, bot: p.bot ? 1 : 0,
-          gr: p.ground ? 1 : 0, pt: r2(p.punchT), hv: p.hvT > 0 ? HV_IDX[p.hvKind] : 0, hq: p.hvT > 0 ? r2(1 - p.hvT / HEAVY[p.hvKind].dur) : 0, ps: p.punchSide, ch: r2(p.charging), hd: r2(p.headT), gb: p.grab || 0, gby: p.grabbedBy || 0, cs: p.castT > 0 ? p.castSid : 0, cq: p.castT > 0 ? r2(1 - p.castT / p.castDur) : 0, ga: r2(p.grabAnim || 0), tw: p.throwAnim > 0 ? 1 : 0, tr: p.trail > 0 ? 1 : 0,
+          gr: p.ground ? 1 : 0, pt: r2(p.punchT), hm: p.hamT > 0 ? r2(p.hamT) : 0, hv: p.hvT > 0 ? HV_IDX[p.hvKind] : 0, hq: p.hvT > 0 ? r2(1 - p.hvT / HEAVY[p.hvKind].dur) : 0, ps: p.punchSide, ch: r2(p.charging), hd: r2(p.headT), gb: p.grab || 0, gby: p.grabbedBy || 0, cs: p.castT > 0 ? p.castSid : 0, cq: p.castT > 0 ? r2(1 - p.castT / p.castDur) : 0, ga: r2(p.grabAnim || 0), tw: p.throwAnim > 0 ? 1 : 0, tr: p.trail > 0 ? 1 : 0,
           ld: p.ledge ? 1 : 0, sn: r2(p.stun), hs: p.hitstun > 0 ? 1 : 0, gd: p.guard ? 1 : 0, ds: p.dashT > 0 ? 1 : 0, sy: p.scy > 0 ? 1 : 0, cr: p.crouchT > 0 ? 1 : 0,
           st: Object.keys(p.st).map((k) => [k, r2(p.st[k].t), p.st[k].lv, p.st[k].dis || '']),
           bf: Object.keys(p.buffs).filter((k) => typeof p.buffs[k] === 'number' || k === 'ken').map((k) => [k, r2(typeof p.buffs[k] === 'number' ? p.buffs[k] : p.buffs[k].t), k === 'ken' ? p.buffs.ken.k : 0]),

@@ -141,11 +141,11 @@ window.AI = (function () {
 
     if (t && !A.itemGoal) {
       const td = len2(t.x - p.x, t.z - p.z);
-      const W = p.item && GD.ITEMS[p.item].weapon && p.item !== 'monitor' ? p.item : null;
+      const W = p.item && GD.ITEMS[p.item].weapon && p.item !== 'monitor' && p.item !== 'hammer' ? p.item : null;
       if (W === 'ar' && td < 20) inp.b.use = true;
       else if (W === 'sr' && td < 35) { A.sr = (A.sr || 0) + dt; inp.b.use = A.sr < 0.8; if (A.sr > 1) A.sr = 0; }
       else if (W === 'sg' && td < 4.5) press(inp, 'use');
-      else if (p.item === 'monitor' && td < 1.6 && Math.random() < 0.3) press(inp, 'use');
+      else if ((p.item === 'monitor' || p.item === 'hammer') && td < 1.7 && Math.random() < 0.3) press(inp, 'use');
       else if (td < 1.5 && Math.abs(t.y - p.y) < 1.4) {
         if ((t.stun > 0 || t.hero > 80 || t.ledge) && !t.grabbedBy && Math.random() < 0.15 + lvl * 0.1) inp.b.grab = true;
         else if ((t.hitstun > 0 || t.ledge) && (p.combo || 0) >= 1 && Math.random() < sk * 0.5) press(inp, 'heavy'); // つよいCPUは弱→強のコンボを使う

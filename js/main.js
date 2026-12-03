@@ -108,7 +108,7 @@
     { v: 'rule_stun', t: '100%・150%・200%…で気絶', x: () => `ヘロヘロ値が<b>100%・150%・200%…と50%刻みのラインを超えるたびに約1.3秒気絶</b>します（頭の上に星）。<br>気絶した相手は掴んで運び放題。ヘロヘロ値が高いほど、掴まれたときに振りほどくのも大変になります。` },
     { v: 'rule_ledge', t: '二段ジャンプと崖つかまりで復帰', x: () => `空中でもう1回 ${K('jump')} が使えます（<b>二段ジャンプ</b>。宙返りしながら高く跳ぶ）。地面・浮き床・崖につかまると回復します。<br>ステージの端に手が届くと<b>自動で崖につかまり</b>ます。${K('jump')}で登る、${K('dash')}で手を離す。<br>崖につかまっている相手は殴ると手を離します。` },
     { v: 'rule_guard', t: 'ガードと頭突き', x: () => `${K('guard')}を長押しすると<b>正面からのパンチをほぼ防げます</b>（青い火花）。ただし掴みは防げません。<br>${K('head')}は頭突き。届く距離は短いけれどヘロヘロ値が大きく上がります。<br><b>強攻撃</b>（${K('heavy')}）は直前の攻撃で技が変わります：強だけ＝スマッシュ、弱→強＝アッパー（上に打ち上げ）、弱→弱→強＝回し蹴り（まわり全部）、空中で強＝メテオ（下にたたき落とす）、ダッシュ中に強＝タックル。` },
-    { v: 'rule_item', t: 'アイテム', x: () => `ステージにはアイテムが湧きます。手ぶらで触れると拾います。<br><b>どのアイテムも ${K('use')} で使う</b>（武器なら撃つ・振る）、${K('drop')}で投げる。武器を持っていても ${K('punch')} は素手のパンチです。<br><table><tr><td>AR</td><td>長押しで連射して押し出す</td></tr><tr><td>SR</td><td>長押しで溜めて、離すと撃つ。大ふっとび</td></tr><tr><td>SG</td><td>近距離で特大ふっとび</td></tr><tr><td>モニター</td><td>振り回してモニターパンチ</td></tr><tr><td>LANケーブル</td><td>投げて相手を5秒縛る</td></tr><tr><td>ゲーミングチェア</td><td>乗って突進</td></tr><tr><td>エナドリ／五苓散／デトックス</td><td>スピードアップ／状態異常回復／状態異常無効</td></tr></table>` },
+    { v: 'rule_item', t: 'アイテム', x: () => `ステージにはアイテムが湧きます。手ぶらで触れると拾います。<br><b>どのアイテムも ${K('use')} で使う</b>（武器なら撃つ・振る）、${K('drop')}で投げる。武器を持っていても ${K('punch')} は素手のパンチです。<br><table><tr><td>AR</td><td>長押しで連射して押し出す</td></tr><tr><td>SR</td><td>長押しで溜めて、離すと撃つ。大ふっとび</td></tr><tr><td>SG</td><td>近距離で特大ふっとび</td></tr><tr><td>モニター</td><td>振り回してモニターパンチ</td></tr><tr><td>ピコピコハンマー</td><td>振りかぶって叩く。真上に高くふっとぶ</td></tr><tr><td>ボム</td><td>投げると少しして爆発</td></tr><tr><td>バナナの皮</td><td>足元に置く。踏むとすべって転ぶ</td></tr><tr><td>バリア</td><td>6秒間ダメージとふっとびを大きく減らす</td></tr><tr><td>LANケーブル</td><td>投げて相手を5秒縛る</td></tr><tr><td>ゲーミングチェア</td><td>乗って突進</td></tr><tr><td>エナドリ／五苓散／デトックス</td><td>スピードアップ／状態異常回復／状態異常無効</td></tr></table>` },
     { v: null, t: '浮き床と地形', x: () => `ステージには高低差と<b>浮き床</b>があります。浮き床は<b>下からジャンプですり抜けて上に乗れます</b>。<br>浮き床から降りたいときは ${K('guard')} を押しながら ${K('jump')}。<br>動く浮き床は乗っている人を一緒に運びます。段差は普通のジャンプで登れる高さです。` },
     { v: null, t: 'マップの効果', x: () => `マップによっては特別な効果があります（ロビーの「ルール」→「マップの効果」でオフにもできる）。<table>${GD.MAP_KEYS.filter((k) => GD.MAPS[k].fxName).map((k) => `<tr><td><b>${GD.MAPS[k].name}</b></td><td><b>${GD.MAPS[k].fxName}</b>：${GD.MAPS[k].desc}</td></tr>`).join('')}<tr><td><b>港のコンテナ</b></td><td><b>海</b>：落ちると水しぶきを上げて即場外</td></tr></table>` },
     { v: null, t: 'チーム戦', x: () => `ロビーでホストが<b>「チーム戦」</b>を選ぶと、2〜4チームに分かれて戦えます。<br>自分のカードをクリックするとチームが変わります（ホストはCPUも含めて全員を変えられる）。<br>「味方への攻撃：当たらない」なら、味方にはパンチ・掴み・スキルが当たりません。「当たる」にすると巻き込み注意。<br><b>相手チームを全員脱落させたチームの勝ち</b>。足元の輪と名前の色が自分のチームの色です。` },
@@ -267,7 +267,7 @@
   function pushLobby() { if (S.role === 'host') Net.broadcast({ t: 'lobby', L: lobbyPublic() }); }
   function lobbyPublic() {
     const L = S.lobby; fixTeams();
-    return { members: L.members.map((m) => ({ key: m.key, name: m.name, char: m.char, team: m.team | 0 })), lives: L.lives, rules: L.rules, cpu: L.cpu, lvl: L.lvl, mode: L.mode, teams: L.teams, ff: L.ff, cpuTeams: L.cpuTeams, items: L.items, itemRate: L.itemRate, playing: S.mode === 'game' && !S.ended };
+    return { members: L.members.map((m) => ({ key: m.key, name: m.name, char: m.char, team: m.team | 0 })), lives: L.lives, rules: L.rules, cpu: L.cpu, lvl: L.lvl, mode: L.mode, teams: L.teams, ff: L.ff, cpuTeams: L.cpuTeams, items: L.items, itemRate: L.itemRate, playing: S.mode === 'game' && !S.ended, rv: S.rv ? { c: rvCounts(), w: S.rv.who, left: Math.max(0, Math.ceil((S.rv.end - Date.now()) / 1000)), win: S.rv.win } : null };
   }
   // チーム：人数が少ないチームへ自動で入れる。範囲外のチームは直す
   function cpuCount() { const L = S.lobby; return Math.max(0, Math.min(L.cpu, 8 - L.members.length)); }
@@ -308,6 +308,7 @@
     show('rulePick', isHost && !S.ranked);
     show('teamOpts', isHost && team);
     $('bStart').classList.toggle('hidden', !isHost || !!S.ranked);
+    renderRankVote();
     if (S.ranked) $('lbTitle').textContent = S.ranked.casual ? 'カジュアルマッチ' : 'ランクマッチ vs ' + S.ranked.opp.n + '（レート' + S.ranked.opp.r + '）';
     const badge = (t) => (team ? `<div class="tbadge" style="background:${GD.TEAMS[t].css}">${GD.TEAMS[t].name}チーム</div>` : '');
     const tstyle = (t) => (team ? `style="border-color:${GD.TEAMS[t].css};box-shadow:0 0 0 3px ${GD.TEAMS[t].css}55"` : '');
@@ -464,9 +465,9 @@
   }
   // ---------- アイテム設定（画像つき）----------
   const ITEM_CATS = [
-    { n: '武器', d: '[使う]で攻撃。弾がなくなると消える', ks: ['ar', 'sr', 'sg', 'monitor'] },
-    { n: '投げ・乗り物', d: '相手を縛ったり、乗って突進したり', ks: ['lan', 'chair'] },
-    { n: '回復・サポート', d: '状態異常を治したり、速くなったり', ks: ['detox', 'goreisan', 'energy'] },
+    { n: '武器', d: '[使う]で攻撃。弾がなくなると消える', ks: ['ar', 'sr', 'sg', 'monitor', 'hammer'] },
+    { n: '投げ・置く・乗り物', d: '投げて爆発、置いてすべらせる、縛る、乗って突進', ks: ['bomb', 'banana', 'lan', 'chair'] },
+    { n: '回復・サポート', d: '守ったり、状態異常を治したり、速くなったり', ks: ['barrier', 'detox', 'goreisan', 'energy'] },
   ];
   let itemImg = null;
   function renderItems() {
@@ -519,6 +520,8 @@
         toast(d.name + ' が参加しました' + (S.mode === 'game' && !S.ended ? '（次の試合から）' : ''));
       } else if (d.t === 'team') {
         if (S.lobby.mode && !(S.mode === 'game' && !S.ended)) cycleTeam(pid);
+      } else if (d.t === 'rvote') {
+        if (S.rv && !S.rv.win && d.i >= 0 && d.i < RV.length) { S.rv.votes[pid] = d.i | 0; pushLobby(); renderLobby(); }
       } else if (d.t === 'char') {
         const m = S.lobby.members.find((x) => x.key === pid); if (m && CHARS[d.char]) { m.char = d.char; renderLobby(); pushLobby(); }
       } else if (d.t === 'mvote') {
@@ -1276,7 +1279,7 @@
   document.querySelectorAll('[data-tback]').forEach((b) => (b.onclick = () => { Sfx.play('click'); titlePane('tMain'); }));
 
   // ---------- トレーニング（デバッグモード）----------
-  const TRAIN_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'lan', 'chair', 'energy', 'goreisan', 'detox'].filter((k) => ITEMS[k]);
+  const TRAIN_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'hammer', 'bomb', 'banana', 'barrier', 'lan', 'chair', 'energy', 'goreisan', 'detox'].filter((k) => ITEMS[k]);
   const TS = { lvl: 5, dummy: 'stand' };
   function startTraining(tut) {
     S.role = 'solo'; S.training = true; S.tut = tut ? { i: 0, n: 0, base: null, done: false } : null; S.ranked = null;
@@ -1371,6 +1374,26 @@
   // ---------- 公開部屋・アカウント・ランクマッチ・ランキング（サーバーなし）----------
   const RANK_RULES = { ...RULE_DEF, mode: 'stime', stock: 3, time: 6, sd: true };
   const CASUAL_RULES = { ...RULE_DEF, mode: 'stime', stock: 3, time: 7, sd: true };
+  // ランク・カジュアルのルール投票のプリセット
+  const RV = [
+    { n: 'スタンダード', d: '3機・6分・アイテム少なめ', icon: 'trophy', r: { mode: 'stime', stock: 3, time: 6 }, ir: 1 },
+    { n: 'ガチ1ストック', d: '1機・3分・アイテムなし', icon: 'heart', r: { mode: 'stime', stock: 1, time: 3 }, ir: 0 },
+    { n: 'アイテム祭り', d: '3機・6分・アイテム多め', icon: 'dice', r: { mode: 'stime', stock: 3, time: 6 }, ir: 3 },
+    { n: 'タイム制', d: '4分で落とした数の勝負', icon: 'star', r: { mode: 'time', time: 4 }, ir: 1 },
+  ];
+  function rvCounts() { const c = RV.map(() => 0); if (S.rv) for (const k in S.rv.votes) c[S.rv.votes[k]]++; return c; }
+  function renderRankVote() {
+    const L = S.lobby, rv = S.role === 'host' ? (S.rv ? { c: rvCounts(), left: Math.max(0, Math.ceil((S.rv.end - Date.now()) / 1000)), win: S.rv.win } : null) : L.rv;
+    show('rankVote', !!(S.ranked && rv));
+    if (!S.ranked || !rv) return;
+    $('rankVote').innerHTML = `<div class="rvh"><b>${rv.win ? `ルール決定：${RV[rv.win - 1].n}` : 'ルールを投票しよう'}</b><span>${rv.win ? 'まもなく開始！' : `のこり ${rv.left}秒`}</span></div>
+      <div class="rvgrid">${RV.map((P, i) => `<button class="rvc ${S.myVote === i ? 'mine' : ''} ${rv.win === i + 1 ? 'win' : ''} ${rv.win && rv.win !== i + 1 ? 'lose' : ''}" data-rv="${i}" ${rv.win ? 'disabled' : ''}>${ICON(P.icon, 30)}<b>${P.n}</b><small>${P.d}</small><span class="rvn">${'●'.repeat(rv.c[i])}<i>${rv.c[i]}票</i></span></button>`).join('')}</div>`;
+    $('rankVote').querySelectorAll('[data-rv]').forEach((b) => (b.onclick = () => {
+      const i = +b.dataset.rv; S.myVote = i; Sfx.play('click');
+      if (S.role === 'host') { if (S.rv && !S.rv.win) { S.rv.votes.me = i; pushLobby(); } } else Net.sendHost({ t: 'rvote', i });
+      renderRankVote();
+    }));
+  }
   function accChip() {
     const a = Account.get();
     if (!a) { $('bAcc').innerHTML = `${ICON('plus', 20)}<span>アカウントを作る</span><small>ランクマッチ・ランキングに参加</small>`; return; }
@@ -1466,11 +1489,11 @@
   let sideKind = 1;
   function renderSide() {
     if (S.mode && S.mode !== 'title') return;
-    const wide = window.innerWidth >= 1250;
+    const wide = window.innerWidth >= 1180 && window.innerWidth > window.innerHeight * 1.3;
     $('sideL').classList.toggle('on', wide); $('sideR').classList.toggle('on', wide);
     if (!wide) return;
     const me = Account.get();
-    const box = (K, n) => { const L = lbRows(K.k, n); return `<div class="sbh">${ICON('trophy', 22)}<b>${K.name}ランキング</b></div>${L.length ? `<ol>${L.map((e, i) => `<li class="${me && e.id === me.id ? 'me' : ''}"><span class="sr">${i + 1}</span><span class="sn">${esc(e.n)}</span><span class="sv">${K.val(e)}</span></li>`).join('')}</ol>` : '<div class="sbe">まだだれもいません</div>'}`; };
+    const box = (K, n) => { const L = lbRows(K.k, n); const rows = []; for (let i = 0; i < n; i++) { const e = L[i]; rows.push(e ? `<li class="${me && e.id === me.id ? 'me' : ''}"><span class="sr">${i + 1}</span><span class="sn">${esc(e.n)}</span><span class="sv">${K.val(e)}</span></li>` : `<li class="empty"><span class="sr">${i + 1}</span><span class="sn">${i === 0 && !L.length ? 'まだだれもいません' : '―'}</span><span></span></li>`); } return `<div class="sbh">${ICON('trophy', 28)}<b>${K.name}</b><small>ランキング</small></div><ol>${rows.join('')}</ol>`; };
     $('sideL').innerHTML = box(LB_KINDS[0], 10) + `<div class="sbf">${Hub.status === 'online' ? `<i class="dot on"></i>${Hub.view.online || 1}人がオンライン` : '<i class="dot"></i>オンラインにつないでいます…'}</div>`;
     const K2 = LB_KINDS[sideKind];
     $('sideR').innerHTML = box(K2, 10) + `<div class="sbf">${LB_KINDS.slice(1).map((x, i) => `<i class="pg ${i + 1 === sideKind ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -1555,7 +1578,7 @@
     clearTimeout(S.rankWait); clearTimeout(S.rankStart);
     rankPenalty();
     if (S.rankBak) { Object.assign(S.lobby, S.rankBak); S.lobby.lives = S.lobby.rules.stock; S.rankBak = null; }
-    S.ranked = null; rq = null; show('rankOv', false);
+    S.ranked = null; rq = null; S.rv = null; S.myVote = null; clearInterval(S.rvTimer); show('rankOv', false);
   }
   // ランクマッチ：2人そろったら自動で開始
   function rankAutoStart() {
@@ -1565,8 +1588,24 @@
     // カジュアルは全員そろうまで待つ（そろわなくても30秒で始める）
     if (S.ranked.casual && S.lobby.members.length < S.ranked.n && arguments[0] !== true) { toast(`${S.lobby.members.length}/${S.ranked.n}人そろいました`, 1500); return; }
     clearTimeout(S.rankWait);
-    toast('対戦相手がそろいました！8秒後に始まります', 2500);
-    S.rankStart = setTimeout(() => { if (S.ranked && S.lobby.members.length >= 2 && S.mode !== 'game') $('bStart').click(); }, 8000);
+    // 4つのプリセットからルールを投票（10秒）。多い順、同数ならその中からランダム
+    if (S.rv && !S.rv.win) return;
+    S.rv = { votes: {}, end: Date.now() + 10000, win: null, who: {} };
+    toast('対戦相手がそろいました！ルールを投票してね（10秒）', 2500);
+    pushLobby(); renderLobby();
+    clearInterval(S.rvTimer);
+    S.rvTimer = setInterval(() => {
+      if (!S.ranked || S.mode === 'game' || !S.rv) { clearInterval(S.rvTimer); return; }
+      if (Date.now() < S.rv.end && Object.keys(S.rv.votes).length < S.lobby.members.length) { pushLobby(); renderLobby(); return; }
+      clearInterval(S.rvTimer);
+      const c = rvCounts(), mx = Math.max(...c), top = c.map((v, i) => (v === mx ? i : -1)).filter((i) => i >= 0);
+      const win = mx === 0 ? 0 : top[(Math.random() * top.length) | 0];
+      S.rv.win = win + 1;
+      const P = RV[win]; Object.assign(S.lobby, { rules: { ...(S.ranked.casual ? CASUAL_RULES : RANK_RULES), ...P.r }, itemRate: P.ir }); S.lobby.lives = S.lobby.rules.stock;
+      toast(`ルールは「${P.n}」に決まりました！`, 2500); Sfx.play('phase');
+      pushLobby(); renderLobby();
+      S.rankStart = setTimeout(() => { if (S.ranked && S.lobby.members.length >= 2 && S.mode !== 'game') $('bStart').click(); }, 2500);
+    }, 500);
   }
   // 結果でレートを更新
   function rankResult(res, s) {

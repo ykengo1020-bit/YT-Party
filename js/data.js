@@ -26,6 +26,10 @@ window.GD = (function () {
     sr:      { name: 'SR', color: 0x1f2937, weapon: true, ammo: 3, desc: '[使う]長押しで溜め、満タンで自動発射（途中で離しても撃てる）' },
     sg:      { name: 'SG', color: 0x7c4a1e, weapon: true, ammo: 3, desc: '[使う]で近距離にふっとび。近いほど強い' },
     monitor: { name: 'モニター', color: 0x111827, weapon: true, ammo: 5, desc: '[使う]で振り回してモニターパンチ' },
+    hammer:  { name: 'ピコピコハンマー', color: 0xef4444, weapon: true, ammo: 4, desc: '[使う]で大きく振りかぶって叩く。当たると真上に高くふっとぶ' },
+    bomb:    { name: 'ボム', color: 0x1f2937, desc: '投げると少しして爆発。まわりをまとめてふっとばす' },
+    banana:  { name: 'バナナの皮', color: 0xfacc15, desc: '足元に置く。踏んだ相手はすべって転ぶ（20秒残る）' },
+    barrier: { name: 'バリア', color: 0x38bdf8, desc: '6秒間、受けるダメージとふっとびを大きく減らす' },
     detox:   { name: 'デジタルデトックス', color: 0x86efac, desc: '状態異常を解除＋10秒無効' },
     lan:     { name: 'LANケーブル', color: 0x3b82f6, desc: '投げて相手を縛る' },
     chair:   { name: 'ゲーミングチェア', color: 0xef4444, desc: '乗って突進' },
@@ -34,8 +38,8 @@ window.GD = (function () {
     sst:     { name: 'SST', color: 0x22d3ee, cookie: true, desc: 'Marsに使うと30%で撃退（[使う]長押し＋TP20で改造）' },
     sst2:    { name: '改造SST', color: 0xf43f5e, cookie: true, desc: 'Marsを確定で撃退' },
   };
-  const SPAWN_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'detox', 'lan', 'chair', 'energy', 'goreisan'];
-  const SHOP_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'detox', 'lan', 'chair', 'energy', 'goreisan', 'sst'];
+  const SPAWN_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'hammer', 'bomb', 'banana', 'barrier', 'detox', 'lan', 'chair', 'energy', 'goreisan'];
+  const SHOP_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'hammer', 'bomb', 'banana', 'barrier', 'detox', 'lan', 'chair', 'energy', 'goreisan', 'sst'];
 
   // stats: power, speed, weight (1-5)
   const CHARS = {
