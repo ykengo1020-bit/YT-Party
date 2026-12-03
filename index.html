@@ -9,7 +9,7 @@
 <title>友情ブレイカーズ - 3D乱闘パーティー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3.4">
+<link rel="stylesheet" href="style.css?v=3.5">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -25,21 +25,27 @@
     <div><label class="lab">プレイヤー名</label><input id="name" class="txt" maxlength="10" placeholder="なまえ"></div>
     <!-- 最初にシングルかマルチかを選ぶ -->
     <div class="tpane" id="tMain">
-      <button class="btn modebtn" id="bGoSingle"><span data-ico="heart" data-size="40"></span><b>シングル</b><small>ひとりで遊ぶ：CPU対戦・トレーニング・チュートリアル</small></button>
-      <button class="btn pink modebtn" id="bGoMulti"><span data-ico="dice" data-size="40"></span><b>マルチ</b><small>オンライン：部屋・公開部屋・カジュアル・ランクマッチ</small></button>
+      <button class="btn modebtn" id="bGoSingle"><span data-ico="user" data-size="44"></span><b>シングル</b><small>ひとりで遊ぶ：CPU対戦・トレーニング・チュートリアル</small></button>
+      <button class="btn pink modebtn" id="bGoMulti"><span data-ico="globe" data-size="44"></span><b>マルチ</b><small>オンライン：部屋・公開部屋・カジュアル・ランクマッチ</small></button>
     </div>
     <div class="tpane hidden" id="tSingle">
       <div class="tphead"><button class="btn small white" data-tback>← もどる</button><b>シングル</b></div>
-      <button class="btn" id="bSolo">CPUと対戦する</button>
-      <button class="btn yel" id="bTrain">トレーニング<small class="bsub">技・アイテムを試す／カカシやCPUを自由に出せる</small></button>
-      <button class="btn cyan" id="bTut">チュートリアル<small class="bsub">カカシを相手に操作をおぼえる（スキップできる）</small></button>
+      <div class="mgrid one">
+        <button class="mcard c-yel" id="bSolo"><span class="mi"><span data-ico="robot" data-size="40"></span></span><b>CPUと対戦</b><small>CPU（Lv1〜9）とバトル</small></button>
+        <button class="mcard c-org" id="bTrain"><span class="mi"><span data-ico="target" data-size="40"></span></span><b>トレーニング</b><small>技・アイテムを試す。カカシやCPUを自由に出せる</small></button>
+        <button class="mcard c-cyan" id="bTut"><span class="mi"><span data-ico="book" data-size="40"></span></span><b>チュートリアル</b><small>カカシ相手に操作をおぼえる（スキップ可）</small></button>
+      </div>
     </div>
     <div class="tpane hidden" id="tMulti">
       <div class="tphead"><button class="btn small white" data-tback>← もどる</button><b>マルチ</b></div>
-      <button class="btn pink" id="bHost">オンラインの部屋を作る</button>
-      <div class="row"><input id="roomIn" class="txt" maxlength="5" placeholder="部屋コード"><button class="btn cyan" id="bJoin" style="flex:0 0 auto">参加</button></div>
-      <div class="row onl"><button class="btn small yel" id="bRooms"><span data-ico="dice"></span>公開部屋をさがす</button><button class="btn small cyan" id="bCasual"><span data-ico="star"></span>カジュアル</button></div>
-      <div class="row onl"><button class="btn small" id="bRank" style="background:#f43f5e;color:#fff"><span data-ico="trophy"></span>ランクマッチ</button><button class="btn small white" id="bBoard"><span data-ico="star"></span>ランキング</button></div>
+      <div class="mgrid">
+        <button class="mcard c-pink" id="bHost"><span class="mi"><span data-ico="door" data-size="36"></span></span><b>部屋を作る</b><small>友達を呼ぶ</small></button>
+        <button class="mcard c-yel" id="bRooms"><span class="mi"><span data-ico="globe" data-size="36"></span></span><b>公開部屋</b><small>だれかの部屋に入る</small></button>
+        <button class="mcard c-purple" id="bCasual"><span class="mi"><span data-ico="pad" data-size="36"></span></span><b>カジュアル</b><small>気軽に2〜4人で対戦</small></button>
+        <button class="mcard c-red" id="bRank"><span class="mi"><span data-ico="crown" data-size="36"></span></span><b>ランクマッチ</b><small>1対1でレートを上げる</small></button>
+      </div>
+      <div class="joinrow"><span class="mi"><span data-ico="key" data-size="28"></span></span><input id="roomIn" class="txt" maxlength="5" placeholder="部屋コードで参加"><button class="btn cyan" id="bJoin" style="flex:0 0 auto">参加</button></div>
+      <button class="btn small white" id="bBoard" style="align-self:center"><span data-ico="chart"></span>ランキングを見る</button>
       <div class="tiny">オンライン対戦はブラウザ同士の直接通信です。接続の仲介にPeerJSの無料サーバーを使うのでネット接続が必要です。</div>
     </div>
     <div class="hubst" id="hubSt"></div>
@@ -186,7 +192,7 @@
 
 <!-- 公開部屋一覧 -->
 <div id="roomsOv" class="ov hidden"><div class="panel" style="width:min(760px,95vw);max-height:90vh;display:flex;flex-direction:column">
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="dice" data-size="32"></span>公開部屋</div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="globe" data-size="32"></span>公開部屋</div>
     <div style="flex:0 0 auto;display:flex;gap:8px"><button class="btn small white" id="bRoomsRe"><span data-ico="reset"></span>更新</button><button class="btn small" data-close>とじる</button></div></div>
   <div class="tiny" id="roomsSt"></div>
   <div class="roomlist" id="roomList"></div>
@@ -194,22 +200,23 @@
 
 <!-- アカウント -->
 <div id="accOv" class="ov hidden"><div class="panel" style="width:min(640px,95vw);max-height:92vh;overflow:auto">
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="heart" data-size="32"></span>アカウント</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="user" data-size="32"></span>アカウント</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
   <div id="accBody"></div>
 </div></div>
 
 <!-- ランクマッチ -->
 <div id="rankOv" class="ov hidden"><div class="panel" style="width:min(560px,95vw)">
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="trophy" data-size="32"></span><span id="rankTitle">ランクマッチ</span></div><button class="btn small" id="bRankClose" style="flex:0 0 auto">とじる</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="crown" data-size="32"></span><span id="rankTitle">ランクマッチ</span></div><button class="btn small" id="bRankClose" style="flex:0 0 auto">とじる</button></div>
   <div id="rankBody"></div>
 </div></div>
 
 <!-- ランキング -->
 <div id="lbOv" class="ov hidden"><div class="panel" style="width:min(680px,95vw);max-height:92vh;display:flex;flex-direction:column">
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="star" data-size="32"></span>ランキング</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="chart" data-size="32"></span>ランキング</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
   <div class="lbtabs" id="lbTabs"></div>
   <div class="tiny" id="lbSt"></div>
   <div class="lblist" id="lbList"></div>
+  <div class="lbme" id="lbMe"></div>
 </div></div>
 
 <!-- 更新履歴 -->
@@ -276,19 +283,19 @@
   <div class="tiny" id="resNote" style="text-align:center;margin-top:8px"></div>
 </div></div>
 
-<script src="vendor/three.min.js?v=3.4"></script>
-<script src="vendor/peerjs.min.js?v=3.4"></script>
-<script src="js/data.js?v=3.4"></script>
-<script src="js/settings.js?v=3.4"></script>
-<script src="js/sim.js?v=3.4"></script>
-<script src="js/ai.js?v=3.4"></script>
-<script src="js/audio.js?v=3.4"></script>
-<script src="js/render.js?v=3.4"></script>
-<script src="js/net.js?v=3.4"></script>
-<script src="js/account.js?v=3.4"></script>
-<script src="js/hub.js?v=3.4"></script>
-<script src="js/changelog.js?v=3.4"></script>
-<script src="js/icons.js?v=3.4"></script>
-<script src="js/main.js?v=3.4"></script>
+<script src="vendor/three.min.js?v=3.5"></script>
+<script src="vendor/peerjs.min.js?v=3.5"></script>
+<script src="js/data.js?v=3.5"></script>
+<script src="js/settings.js?v=3.5"></script>
+<script src="js/sim.js?v=3.5"></script>
+<script src="js/ai.js?v=3.5"></script>
+<script src="js/audio.js?v=3.5"></script>
+<script src="js/render.js?v=3.5"></script>
+<script src="js/net.js?v=3.5"></script>
+<script src="js/account.js?v=3.5"></script>
+<script src="js/hub.js?v=3.5"></script>
+<script src="js/changelog.js?v=3.5"></script>
+<script src="js/icons.js?v=3.5"></script>
+<script src="js/main.js?v=3.5"></script>
 </body>
 </html>

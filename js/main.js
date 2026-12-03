@@ -1482,8 +1482,10 @@
     $('lbTabs').innerHTML = LB_KINDS.map((x) => `<button class="${x.k === lbKind ? 'on' : ''}" data-k="${x.k}">${x.name}</button>`).join('');
     $('lbTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { lbKind = b.dataset.k; Sfx.play('click'); renderBoard(); }));
     $('lbSt').textContent = (Hub.status === 'online' ? '' : 'オフライン：前に見たランキングです。') + K.note + `（${L.length}人）`;
-    $('lbList').innerHTML = L.length ? `<table class="lbt"><tr><th>順位</th><th>名前</th><th>ランク</th><th>${K.name}</th><th></th></tr>${L.map((e, i) => { const t = Account.tier(e.r); return `<tr class="${me && e.id === me.id ? 'me' : ''}"><td class="rk">${i < 3 ? ICON('trophy', 18) : ''}${i + 1}</td><td><b>${esc(e.n)}</b></td><td>${e.g ? `<span class="tierb" style="background:${t.color}">${t.name}</span>` : '<small>-</small>'}</td><td>${K.val(e)}</td><td><small>${K.sub(e)}</small></td></tr>`; }).join('')}</table>`
-      : `<div class="empty">${ICON('star', 48)}<b>まだだれもいません</b><small>アカウントを作ってランクマッチかカジュアルマッチで遊ぶと載ります</small></div>`;
+    $('lbList').innerHTML = L.length ? `<table class="lbt"><tr><th>順位</th><th>名前</th><th>ランク</th><th>${K.name}</th><th></th></tr>${L.map((e, i) => { const t = Account.tier(e.r); return `<tr class="${me && e.id === me.id ? 'isme' : ''}"><td class="rk">${i < 3 ? ICON('trophy', 18) : ''}${i + 1}</td><td><b>${esc(e.n)}</b></td><td>${e.g ? `<span class="tierb" style="background:${t.color}">${t.name}</span>` : '<small>-</small>'}</td><td>${K.val(e)}</td><td><small>${K.sub(e)}</small></td></tr>`; }).join('')}</table>`
+      : `<div class="empty">${ICON('chart', 48)}<b>まだだれもいません</b><small>アカウントを作ってランクマッチかカジュアルマッチで遊ぶと載ります</small></div>`;
+    const k = me ? L.findIndex((e) => e.id === me.id) : -1;
+    $('lbMe').innerHTML = !me ? 'アカウントを作ると、ここに自分の順位が出ます' : k >= 0 ? `<span class="rk">${k + 1}位</span><b>${esc(L[k].n)}</b><small>あなた</small><span class="v">${K.val(L[k])}</span><small>${K.sub(L[k])}</small>` : `<b>${esc(me.name)}</b><small>あなた</small><span class="v">まだ記録なし</span>`;
   }
   // 横長の画面：左右の空きにランキング掲示板
   let sideKind = 1;
@@ -1493,10 +1495,18 @@
     $('sideL').classList.toggle('on', wide); $('sideR').classList.toggle('on', wide);
     if (!wide) return;
     const me = Account.get();
-    const box = (K, n) => { const L = lbRows(K.k, n); const rows = []; for (let i = 0; i < n; i++) { const e = L[i]; rows.push(e ? `<li class="${me && e.id === me.id ? 'me' : ''}"><span class="sr">${i + 1}</span><span class="sn">${esc(e.n)}</span><span class="sv">${K.val(e)}</span></li>` : `<li class="empty"><span class="sr">${i + 1}</span><span class="sn">${i === 0 && !L.length ? 'まだだれもいません' : '―'}</span><span></span></li>`); } return `<div class="sbh">${ICON('trophy', 28)}<b>${K.name}</b><small>ランキング</small></div><ol>${rows.join('')}</ol>`; };
-    $('sideL').innerHTML = box(LB_KINDS[0], 10) + `<div class="sbf">${Hub.status === 'online' ? `<i class="dot on"></i>${Hub.view.online || 1}人がオンライン` : '<i class="dot"></i>オンラインにつないでいます…'}</div>`;
+    const box = (K, n, icon) => {
+      const all = lbRows(K.k), L = all.slice(0, n), rows = [];
+      for (let i = 0; i < n; i++) { const e = L[i]; rows.push(e ? `<li class="${me && e.id === me.id ? 'isme' : ''}"><span class="sr">${i + 1}</span><span class="sn">${esc(e.n)}</span><span class="sv">${K.val(e)}</span></li>` : `<li class="empty"><span class="sr">${i + 1}</span><span class="sn">${i === 0 && !L.length ? 'まだだれもいません' : '―'}</span><span></span></li>`); }
+      // 自分の順位はいつも一番下に出す（上位に入っていれば2回出る）
+      let mine;
+      if (!me) mine = `<div class="sbme none"><span class="sn">アカウントを作ると、ここに自分の順位が出ます</span></div>`;
+      else { const k = all.findIndex((e) => e.id === me.id); mine = k >= 0 ? `<div class="sbme"><span class="sr">${k + 1}</span><span class="sn">${esc(all[k].n)}<small>あなた</small></span><span class="sv">${K.val(all[k])}</span></div>` : `<div class="sbme none"><span class="sr">-</span><span class="sn">${esc(me.name)}<small>あなた</small></span><span class="sv"><small>まだ記録なし</small></span></div>`; }
+      return `<div class="sbh">${ICON(icon, 30)}<b>${K.name}</b><small>ランキング</small></div><ol>${rows.join('')}</ol>${mine}`;
+    };
+    $('sideL').innerHTML = box(LB_KINDS[0], 10, 'crown') + `<div class="sbf">${Hub.status === 'online' ? `<i class="dot on"></i>${Hub.view.online || 1}人がオンライン` : '<i class="dot"></i>オンラインにつないでいます…'}</div>`;
     const K2 = LB_KINDS[sideKind];
-    $('sideR').innerHTML = box(K2, 10) + `<div class="sbf">${LB_KINDS.slice(1).map((x, i) => `<i class="pg ${i + 1 === sideKind ? 'on' : ''}"></i>`).join('')}</div>`;
+    $('sideR').innerHTML = box(K2, 10, 'chart') + `<div class="sbf">${LB_KINDS.slice(1).map((x, i) => `<i class="pg ${i + 1 === sideKind ? 'on' : ''}"></i>`).join('')}</div>`;
   }
   setInterval(() => { sideKind = (sideKind % (LB_KINDS.length - 1)) + 1; renderSide(); }, 7000);
   window.addEventListener('resize', renderSide);
