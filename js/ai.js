@@ -15,8 +15,12 @@ window.AI = (function () {
     inp.b = {};
     inp.c = inp.c || {};
     A.t -= dt;
-    const lvl = p.cpu || 2;
-    const react = [0.45, 0.25, 0.12][lvl - 1] || 0.25;
+    // 強さは1〜9段階。sk=0（いちばん弱い）〜1（いちばん強い）
+    const lv9 = Math.max(1, Math.min(9, p.cpu || 5)), sk = (lv9 - 1) / 8;
+    const lvl = 0.7 + sk * 2.8; // 昔の「1〜3」に相当する強さの係数
+    const react = 0.62 - sk * 0.54;
+    // 弱いCPUはときどきぼーっとする
+    if (sk < 0.5 && p.ground && !p.grabbedBy && !p.ledge) { A.idle = (A.idle || 0) - dt; if (A.idle < -2 - sk * 8 && Math.random() < 0.02) A.idle = 0.5 + (0.5 - sk) * 2; if (A.idle > 0) { inp.mx = inp.mz = 0; return; } }
     if (p.elim || p.respawn > 0) { inp.mx = inp.mz = 0; return; }
 
     // 掴まれている → 連打
@@ -144,8 +148,10 @@ window.AI = (function () {
       else if (p.item === 'monitor' && td < 1.6 && Math.random() < 0.3) press(inp, 'use');
       else if (td < 1.5 && Math.abs(t.y - p.y) < 1.4) {
         if ((t.stun > 0 || t.hero > 80 || t.ledge) && !t.grabbedBy && Math.random() < 0.15 + lvl * 0.1) inp.b.grab = true;
+        else if ((t.hitstun > 0 || t.ledge) && (p.combo || 0) >= 1 && Math.random() < sk * 0.5) press(inp, 'heavy'); // つよいCPUは弱→強のコンボを使う
         else if (Math.random() < 0.05 + lvl * 0.04) {
-          if (Math.random() < 0.15) press(inp, 'head');
+          if (Math.random() < 0.12) press(inp, 'head');
+          else if (Math.random() < 0.15 + sk * 0.1) press(inp, 'heavy');
           else if (Math.random() < 0.2 && lvl > 1) { A.charge = 0.6; }
           else press(inp, 'punch');
         }
@@ -153,8 +159,13 @@ window.AI = (function () {
       }
       if (A.charge > 0) { A.charge -= dt; inp.b.punch = A.charge > 0; if (A.charge > 0.55) press(inp, 'punch'); }
       if (p.ground && td < 6 && Math.random() < 0.004 * lvl) inp.b.dash = true;
+      // 空中で相手の真上ならメテオ
+      if (!p.ground && t.y < p.y - 0.4 && td < 1.6 && Math.random() < 0.015 * lvl) press(inp, 'heavy');
     }
     if (A.goMars && g.mars && d < 3.4 && Math.random() < 0.4) press(inp, 'punch');
+    // 弱いCPUは動きがゆっくりで狙いもずれる
+    if (sk < 0.6) { const m = 0.55 + sk * 0.75; inp.mx *= m; inp.mz *= m; A.aimErr = (A.aimErr || 0) * 0.95 + (Math.random() - 0.5) * (0.6 - sk) * 0.5; inp.ay += A.aimErr * 2; }
+    if (sk < 0.4) { inp.b.guard = false; if (inp.c.punch && Math.random() < 0.5 - sk) inp.c.punch = 0; }
     if (p.char === 'hiro' && Math.random() < 0.02) { /* 気まぐれにリズム */ }
   }
   return { think };

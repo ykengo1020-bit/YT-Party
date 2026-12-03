@@ -3,18 +3,19 @@
 (function () {
   const { CHARS, CHAR_KEYS, STATUS, ITEMS, SHOP_ITEMS, RANDOM_POOL, T } = GD;
   const $ = (id) => document.getElementById(id);
-  const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
+  const show = (id, on = true) => { $(id).classList.toggle('hidden', !on); if (id === 'pause' && on && typeof trainToolsShow === 'function') trainToolsShow(); };
   const SCREENS = ['title', 'select', 'lobby', 'vote'];
   const screen = (id) => SCREENS.forEach((s) => show(s, s === id));
 
   const S = {
     mode: 'title', role: 'solo', name: '', char: 'kenken',
-    lobby: { members: [], lives: 2, cpu: 3, lvl: 2, mode: 0, teams: 2, ff: 0, cpuTeams: [], items: GD.SPAWN_ITEMS.slice(), itemRate: 2 },
+    lobby: { members: [], lives: 2, cpu: 3, lvl: 5, mode: 0, teams: 2, ff: 0, cpuTeams: [], items: GD.SPAWN_ITEMS.slice(), itemRate: 2 },
     game: null, myPid: 0, peerMap: new Map(),
     snaps: [], fxQ: [], netAcc: 0, inAcc: 0, acc: 0,
     lastSnap: null, ended: false, paused: false, shopOpen: false,
   };
   let thumbs = {};
+  const LV_NAMES = ['はじめて', 'よわい', 'ややよわい', 'ふつうより下', 'ふつう', 'ふつうより上', 'つよい', 'かなりつよい', '最強'];
   const input = { mx: 0, mz: 0, ay: 0, ap: 0, b: {}, c: {}, sel: 0, useHold: false, buy: null };
   const keys = {};
   const cam = { yaw: 0, pitch: 0.42 };
@@ -70,9 +71,12 @@
     const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
     $('detail').querySelectorAll('.sk.click').forEach((el) => (el.onclick = () => { selSkill = el.dataset.s === 'p' ? 'p' : +el.dataset.s; Sfx.play('click'); renderSel(); }));
   }
-  function openSelect(cb) {
-    selCb = cb; selCur = S.char; buildCards(); renderSel(); screen('select');
+  let selBack = null;
+  function openSelect(cb, back) {
+    selCb = cb; selBack = back || null; selCur = S.char; buildCards(); renderSel(); screen('select');
   }
+  // もどる：ロビーから来たらロビーへ、それ以外はタイトルへ
+  $('bSelBack').onclick = () => { Sfx.play('click'); if (selBack) selBack(); else toTitle(); };
   $('bSelOk').onclick = () => { S.char = selCur; localStorage.setItem('yb_char', S.char); Sfx.play('pickup'); if (selCb) selCb(selCur); };
 
   // ---------- タイトル ----------
@@ -103,7 +107,7 @@
     { v: 'rule_grab', t: '掴んで、持ち上げて、投げる', x: () => `${K('grab')}を長押しすると目の前の相手を掴みます。<b>0.5秒以上掴むと持ち上げ</b>、ボタンを離すと向いている方向へ投げます。<br>掴んだまま場外のほうへ歩いて行って投げるのが一番の勝ち筋。<br>掴まれた側は ${K('punch')} や ${K('jump')} を連打すると振りほどけます。` },
     { v: 'rule_stun', t: '100%・150%・200%…で気絶', x: () => `ヘロヘロ値が<b>100%・150%・200%…と50%刻みのラインを超えるたびに約1.3秒気絶</b>します（頭の上に星）。<br>気絶した相手は掴んで運び放題。ヘロヘロ値が高いほど、掴まれたときに振りほどくのも大変になります。` },
     { v: 'rule_ledge', t: '二段ジャンプと崖つかまりで復帰', x: () => `空中でもう1回 ${K('jump')} が使えます（<b>二段ジャンプ</b>。宙返りしながら高く跳ぶ）。地面・浮き床・崖につかまると回復します。<br>ステージの端に手が届くと<b>自動で崖につかまり</b>ます。${K('jump')}で登る、${K('dash')}で手を離す。<br>崖につかまっている相手は殴ると手を離します。` },
-    { v: 'rule_guard', t: 'ガードと頭突き', x: () => `${K('guard')}を長押しすると<b>正面からのパンチをほぼ防げます</b>（青い火花）。ただし掴みは防げません。<br>${K('head')}は頭突き。届く距離は短いけれどヘロヘロ値が大きく上がります。` },
+    { v: 'rule_guard', t: 'ガードと頭突き', x: () => `${K('guard')}を長押しすると<b>正面からのパンチをほぼ防げます</b>（青い火花）。ただし掴みは防げません。<br>${K('head')}は頭突き。届く距離は短いけれどヘロヘロ値が大きく上がります。<br><b>強攻撃</b>（${K('heavy')}）は直前の攻撃で技が変わります：強だけ＝スマッシュ、弱→強＝アッパー（上に打ち上げ）、弱→弱→強＝回し蹴り（まわり全部）、空中で強＝メテオ（下にたたき落とす）、ダッシュ中に強＝タックル。` },
     { v: 'rule_item', t: 'アイテム', x: () => `ステージにはアイテムが湧きます。手ぶらで触れると拾います。<br><b>どのアイテムも ${K('use')} で使う</b>（武器なら撃つ・振る）、${K('drop')}で投げる。武器を持っていても ${K('punch')} は素手のパンチです。<br><table><tr><td>AR</td><td>長押しで連射して押し出す</td></tr><tr><td>SR</td><td>長押しで溜めて、離すと撃つ。大ふっとび</td></tr><tr><td>SG</td><td>近距離で特大ふっとび</td></tr><tr><td>モニター</td><td>振り回してモニターパンチ</td></tr><tr><td>LANケーブル</td><td>投げて相手を5秒縛る</td></tr><tr><td>ゲーミングチェア</td><td>乗って突進</td></tr><tr><td>エナドリ／五苓散／デトックス</td><td>スピードアップ／状態異常回復／状態異常無効</td></tr></table>` },
     { v: null, t: '浮き床と地形', x: () => `ステージには高低差と<b>浮き床</b>があります。浮き床は<b>下からジャンプですり抜けて上に乗れます</b>。<br>浮き床から降りたいときは ${K('guard')} を押しながら ${K('jump')}。<br>動く浮き床は乗っている人を一緒に運びます。段差は普通のジャンプで登れる高さです。` },
     { v: null, t: 'マップの効果', x: () => `マップによっては特別な効果があります（ロビーの「ルール」→「マップの効果」でオフにもできる）。<table>${GD.MAP_KEYS.filter((k) => GD.MAPS[k].fxName).map((k) => `<tr><td><b>${GD.MAPS[k].name}</b></td><td><b>${GD.MAPS[k].fxName}</b>：${GD.MAPS[k].desc}</td></tr>`).join('')}<tr><td><b>港のコンテナ</b></td><td><b>海</b>：落ちると水しぶきを上げて即場外</td></tr></table>` },
@@ -156,7 +160,8 @@
         row(cap('dash'), 'ダッシュ', '崖につかまっているときは手を離す') +
         row(cap('guard') + plus + cap('jump'), '浮き床から降りる')),
       card('攻撃', '#ef4444',
-        row(cap('punch'), 'パンチ', '左右交互。3連続で当てるとコンボで大きく吹っ飛ぶ') +
+        row(cap('punch'), '弱攻撃（パンチ）', '左右交互。3連続で当てるとコンボで大きく吹っ飛ぶ') +
+        row(cap('heavy'), '強攻撃', '強だけ=スマッシュ／弱→強=アッパー／弱→弱→強=回し蹴り／空中=メテオ／ダッシュ中=タックル') +
         row(cap('punch') + '<i>長押し</i>', '溜めパンチ', '手が光ったら離す') +
         row(cap('head'), '頭突き', '届く距離は短いがヘロヘロ値が大きく上がる') +
         row(cap('guard') + '<i>長押し</i>', 'ガード', '正面のパンチを防ぐ（掴みは防げない）')),
@@ -189,7 +194,7 @@
   function keyDesc(t) { return String(t).replace('[V]', `[${Settings.key('v')}]`).replace('[G]', `[${Settings.key('g')}]`).replace('ホイールで', S.mobile ? '白い帯をタップして' : 'ホイールで'); }
   // モバイル版の操作説明
   function updateKeyTextsMobile() {
-    const COL = { punch: '#ef4444', jump: '#3b82f6', grab: '#f97316', guard: '#0ea5e9', head: '#e11d48', dash: '#6366f1', use: '#16a34a', drop: '#65a30d' };
+    const COL = { punch: '#ef4444', heavy: '#9333ea', jump: '#3b82f6', grab: '#f97316', guard: '#0ea5e9', head: '#e11d48', dash: '#6366f1', use: '#16a34a', drop: '#65a30d' };
     const bi = (a, txt) => `<span class="tbi" style="background:${COL[a] || '#7c5cff'}">${txt || Settings.key(a)}</span>`;
     const row = (k, t, sub) => `<div class="hrow"><div class="ks">${k}</div><div class="t">${t}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
     const card = (title, color, body) => `<div class="hcard"><h4 style="background:${color}">${title}</h4><div class="hb">${body}</div></div>`;
@@ -218,7 +223,8 @@
         row(bi('dash'), 'ダッシュ', '崖につかまっているときは手を離す') +
         row(bi('guard') + '<i>＋</i>' + bi('jump'), '浮き床から降りる', 'ガードを押したままジャンプ')),
       card('攻撃', '#ef4444',
-        row(bi('punch'), 'パンチ', '3連続で当てるとコンボで大きく吹っ飛ぶ') +
+        row(bi('punch'), '弱攻撃', '3連続で当てるとコンボで大きく吹っ飛ぶ') +
+        row(bi('heavy'), '強攻撃', '弱→強でアッパー、弱→弱→強で回し蹴り、空中でメテオ、ダッシュ中はタックル') +
         row(bi('punch') + '<i>長押し</i>', '溜めパンチ', '手が光ったら指を離す') +
         row(bi('head'), '頭突き', '届く距離は短いがヘロヘロ値が大きく上がる') +
         row(bi('guard') + '<i>長押し</i>', 'ガード', '正面のパンチを防ぐ（掴みは防げない）')),
@@ -302,7 +308,7 @@
     show('rulePick', isHost && !S.ranked);
     show('teamOpts', isHost && team);
     $('bStart').classList.toggle('hidden', !isHost || !!S.ranked);
-    if (S.ranked) $('lbTitle').textContent = 'ランクマッチ vs ' + S.ranked.opp.n + '（レート' + S.ranked.opp.r + '）';
+    if (S.ranked) $('lbTitle').textContent = S.ranked.casual ? 'カジュアルマッチ' : 'ランクマッチ vs ' + S.ranked.opp.n + '（レート' + S.ranked.opp.r + '）';
     const badge = (t) => (team ? `<div class="tbadge" style="background:${GD.TEAMS[t].css}">${GD.TEAMS[t].name}チーム</div>` : '');
     const tstyle = (t) => (team ? `style="border-color:${GD.TEAMS[t].css};box-shadow:0 0 0 3px ${GD.TEAMS[t].css}55"` : '');
     const canClick = (key) => team && (isHost || key === myKey);
@@ -318,6 +324,7 @@
     $('lbNote').textContent = S.role === 'client'
       ? (L.playing ? '今は試合中です。終わったら次の試合から一緒に遊べます' : `ホストのスタート待ち… ${modeTxt}${team ? '・自分のカードをクリックでチーム変更' : ''}`)
       : S.role === 'host' ? `参加者 ${L.members.length}人 ／ 最大8人（CPU含む）　${modeTxt}${team ? '・カードをクリックでチーム変更' : ''}` : (team ? 'カードをクリックでチーム変更' : '');
+    $('lvlName').textContent = 'Lv' + L.lvl + '・' + LV_NAMES[L.lvl - 1];
     ['segCpu', 'segLvl', 'segMode', 'segTeams', 'segFF'].forEach((id, i) => { const v = [L.cpu, L.lvl, L.mode, L.teams, L.ff][i]; $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === v)); });
     $('ruleSum').innerHTML = ruleSummary(L);
     $('bRuleSet').innerHTML = ICON('gear', 20) + (isHost ? 'ルール' : 'ルールを見る'); $('bItemSet').innerHTML = ICON('gift', 20) + (isHost ? 'アイテム' : 'アイテムを見る');
@@ -327,8 +334,8 @@
   }
   function seg(id, key, after) { $(id).querySelectorAll('button').forEach((b) => (b.onclick = () => { S.lobby[key] = +b.dataset.v; if (after) after(); Sfx.play('click'); saveLobbyOpts(); renderLobby(); pushLobby(); })); }
   // CPUの数・強さ・モードも次回まで覚えておく
-  function saveLobbyOpts() { const L = S.lobby; try { localStorage.setItem('yb_lobby', JSON.stringify({ cpu: L.cpu, lvl: L.lvl, mode: L.mode, teams: L.teams, ff: L.ff })); } catch (e) { /* noop */ } }
-  try { const o = JSON.parse(localStorage.getItem('yb_lobby') || 'null'); if (o) Object.assign(S.lobby, { cpu: o.cpu ?? 3, lvl: o.lvl ?? 2, mode: o.mode ?? 0, teams: o.teams ?? 2, ff: o.ff ?? 0 }); } catch (e) { /* noop */ }
+  function saveLobbyOpts() { const L = S.lobby; try { localStorage.setItem('yb_lobby', JSON.stringify({ cpu: L.cpu, lv9: L.lvl, mode: L.mode, teams: L.teams, ff: L.ff })); } catch (e) { /* noop */ } }
+  try { const o = JSON.parse(localStorage.getItem('yb_lobby') || 'null'); if (o) Object.assign(S.lobby, { cpu: o.cpu ?? 3, lvl: o.lv9 ?? ({ 1: 2, 2: 5, 3: 8 }[o.lvl] || 5), mode: o.mode ?? 0, teams: o.teams ?? 2, ff: o.ff ?? 0 }); } catch (e) { /* noop */ }
   seg('segMode', 'mode', rebalance); seg('segTeams', 'teams', rebalance); seg('segFF', 'ff');
   seg('segCpu', 'cpu'); seg('segLvl', 'lvl');
   // ---------- ルール設定（スマブラ風）----------
@@ -481,7 +488,7 @@
   $('bRuleSet').onclick = () => { renderRules(); show('ruleSet'); Sfx.play('click'); };
   $('bItemSet').onclick = () => { renderItems(); show('itemSet'); Sfx.play('click'); };
 
-  $('bChar').onclick = () => openSelect((c) => { if (S.role === 'client') { Net.sendHost({ t: 'char', char: c }); screen('lobby'); renderLobby(); } else enterLobby(); });
+  $('bChar').onclick = () => openSelect((c) => { if (S.role === 'client') { Net.sendHost({ t: 'char', char: c }); screen('lobby'); renderLobby(); } else enterLobby(); }, () => { screen('lobby'); renderLobby(); });
   $('bCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(S.code); toast('コピーしました：' + S.code); };
   $('bLeave').onclick = () => { if (S.role === 'host' && S.lobby.members.length > 1 && !confirm('部屋を閉じますか？（みんなの接続が切れます）')) return; toTitle(); };
   $('bStart').onclick = () => beginVote();
@@ -528,8 +535,8 @@
       if (S.seen) S.seen.delete(pid);
       const i = S.lobby.members.findIndex((m) => m.key === pid);
       if (i >= 0) { toast(S.lobby.members[i].name + ' が抜けました'); S.lobby.members.splice(i, 1); }
-      if (S.game) { const p = S.game.players.find((x) => x.id === S.peerMap.get(pid)); if (p && !p.bot) { p.bot = true; p.cpu = 2; p.name += '(CPU)'; } }
-      if (S.ranked && S.game && !S.game.over) S.game.finish({ type: 'win', winners: [S.myPid], text: '相手が抜けたので、あなたの勝ち！' });
+      if (S.game) { const p = S.game.players.find((x) => x.id === S.peerMap.get(pid)); if (p && !p.bot) { p.bot = true; p.cpu = 5; p.name += '(CPU)'; } }
+      if (S.ranked && !S.ranked.casual && S.game && !S.game.over) S.game.finish({ type: 'win', winners: [S.myPid], text: '相手が抜けたので、あなたの勝ち！' });
       if (S.vote) { delete S.vote.votes[pid]; voteUpdate(); }
       renderLobby(); pushLobby();
     }
@@ -537,7 +544,7 @@
   function sanitize(i) {
     const o = { mx: +i.mx || 0, mz: +i.mz || 0, ay: +i.ay || 0, ap: +i.ap || 0, b: {}, c: {}, sel: (i.sel | 0), useHold: !!i.useHold, buy: null };
     for (const k of ['jump', 'punch', 'grab', 'dash', 'guard', 'head', 'use']) o.b[k] = !!(i.b && i.b[k]);
-    for (const k of ['jump', 'punch', 'head', 'use', 'drop', 's1', 's2', 's3', 's4', 'v', 'g', 'grabc']) o.c[k] = (i.c && i.c[k]) | 0;
+    for (const k of ['jump', 'punch', 'heavy', 'head', 'use', 'drop', 's1', 's2', 's3', 's4', 'v', 'g', 'grabc']) o.c[k] = (i.c && i.c[k]) | 0;
     if (i.buy && typeof i.buy.item === 'string') o.buy = { seq: i.buy.seq | 0, item: i.buy.item };
     return o;
   }
@@ -576,7 +583,7 @@
       else if (d.t === 'full') { $('tErr').textContent = '部屋が満員です'; toTitle(true); }
     });
     Net.on('leave', () => {
-      if (S.ranked && S.mode === 'game' && !S.ended && Account.get()) { // ランクで相手が抜けたら勝ち
+      if (S.ranked && !S.ranked.casual && S.mode === 'game' && !S.ended && Account.get()) { // ランクで相手が抜けたら勝ち
         try { localStorage.removeItem('yb_rpend'); } catch (e) { /* noop */ }
         const ch = Account.applyResult(S.ranked.opp.r, 1, { opp: S.ranked.opp.n, char: S.char });
         toast(`相手が抜けたので勝ち扱い（+${ch ? ch.diff : 0}）`, 3500); Hub.pushMe(); accChip();
@@ -666,6 +673,7 @@
   // ---------- 試合開始 ----------
   function startGame(map) {
     const L = S.lobby;
+    S.training = false; S.tut = null; show('tutBar', false);
     fixTeams();
     const g = new Sim.Game({ lives: L.rules.stock, rules: L.rules, map, teamMode: !!L.mode, ff: !!L.ff, items: L.items, itemRate: L.itemRate });
     S.peerMap.clear();
@@ -690,7 +698,7 @@
     beginGameView();
   }
   function beginGameView() {
-    if (S.ranked && Account.get()) try { localStorage.setItem('yb_rpend', JSON.stringify({ r: S.ranked.opp.r, n: S.ranked.opp.n })); } catch (e) { /* noop */ }
+    if (S.ranked && !S.ranked.casual && Account.get()) try { localStorage.setItem('yb_rpend', JSON.stringify({ r: S.ranked.opp.r, n: S.ranked.opp.n })); } catch (e) { /* noop */ }
     S.mode = 'game'; S.ended = false; S.acc = 0; S.netAcc = 0; S.simLast = null; S.evQ = [];
     SCREENS.forEach((s) => show(s, false)); show('result', false);
     show('hud'); Render.clear();
@@ -702,7 +710,7 @@
     if (S.mobile) { show('touch'); touchReset(); goFull(false); }
     checkRotate();
     requestLock();
-    setTimeout(() => { if (!S.mobile && S.mode === 'game' && document.pointerLockElement !== canvas) { show('pause'); $('pauseNote').textContent = '画面をクリック（または「つづける」）で操作開始'; } }, 400);
+    setTimeout(() => { if (!S.mobile && !S.noLock && S.mode === 'game' && document.pointerLockElement !== canvas) { show('pause'); $('pauseNote').textContent = '画面をクリック（または「つづける」）で操作開始'; } }, 400);
   }
   function endGameView() { show('touch', false); show('rotate', false); touchReset(); clearInterval(S.resTimer); $('arrows').innerHTML = ''; arrowEls.clear(); show('hud', false); show('result', false); show('gamechu', false); $('vig').className = ''; document.body.classList.remove('kyouki'); Sfx.bgm(false); }
   function toTitle(keepErr) {
@@ -710,6 +718,7 @@
     if (S.role === 'host' && S.pub && S.code) Hub.unregisterRoom(S.code);
     S.pub = false; if (S.ranked) rankCancel();
     Net.close();
+    S.training = false; S.tut = null; show('tutBar', false); show('trainTools', false);
     S.mode = 'title'; S.role = 'solo'; S.game = null; S.lobby.members = []; S.ended = false;
     S.vote = null; S.voteView = null; clearInterval(S.voteTimer);
     endGameView(); show('pause', false); show('shop', false);
@@ -720,7 +729,22 @@
   // ---------- 入力 ----------
   const canvas = $('c');
   // マウスの加速を切った生の移動量でロック（対応ブラウザのみ。だめなら普通にロック）
+  // マウスを固定できない環境（unityroom などの埋め込み・iframe）では、固定なしでも遊べるようにする
+  const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const freeMouse = () => S.noLock && S.mode === 'game' && !S.ended && $('pause').classList.contains('hidden') && !S.shopOpen;
+  if (inFrame) { document.body.classList.add('inframe'); canvas.addEventListener('mousedown', () => { try { window.focus(); } catch (e) { /* noop */ } }); }
+  document.addEventListener('pointerlockerror', () => {
+    if (S.mobile || S.noLock) return;
+    // 1回目の失敗（生の移動量つきロックに未対応など）のあと普通のロックが通ることがあるので少し待って確かめる
+    setTimeout(() => { if (document.pointerLockElement || S.noLock || S.mode !== 'game') return; noLockOn(); }, 700);
+  });
+  function noLockOn() {
+    S.noLock = true;
+    if (S.mode === 'game') { show('pause', false); S.paused = false; }
+    toast('この画面ではマウスを固定できないので、マウスを動かすと視点が回ります（Escで一時停止）', 4000);
+  }
   function requestLock() {
+    if (S.noLock) { show('pause', false); S.paused = false; return; }
     if (S.mobile || S.mode !== 'game' || S.ended || S.shopOpen || !canvas.requestPointerLock) return;
     try {
       const r = canvas.requestPointerLock({ unadjustedMovement: true });
@@ -733,7 +757,7 @@
     const locked = document.pointerLockElement === canvas;
     lockAt = performance.now();
     if (S.mode === 'game' && !S.ended && !locked && !S.shopOpen && $('help').classList.contains('hidden') && $('settings').classList.contains('hidden') && $('rules').classList.contains('hidden')) { show('pause'); $('pauseNote').textContent = S.role === 'solo' ? 'ゲームは一時停止しています' : 'オンライン対戦中はゲームは止まりません'; S.paused = S.role === 'solo'; }
-    if (locked) { show('pause', false); S.paused = false; }
+    if (locked) { show('pause', false); S.paused = false; S.noLock = false; }
   });
   $('bResume').onclick = () => { show('pause', false); S.paused = false; requestLock(); };
   function openPause() { show('pause'); $('pauseNote').textContent = S.role === 'solo' ? 'ゲームは一時停止しています' : 'オンライン対戦中はゲームは止まりません'; S.paused = S.role === 'solo'; touchReset(); }
@@ -742,7 +766,7 @@
   $('helpSet').onclick = () => { $('help').classList.add('hidden'); Settings.open(); };
   $('bQuit').onclick = () => { if (S.role === 'host' && !confirm('部屋を閉じますか？（みんなの接続が切れます）')) return; toTitle(); };
   document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== canvas) return;
+    if (document.pointerLockElement !== canvas && !freeMouse()) return;
     // ロック直後と、ブラウザが時々送ってくる異常に大きな移動量は無視する（視点が飛ぶ対策）
     if (performance.now() - lockAt < 120) return;
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
@@ -774,6 +798,7 @@
       if (a === 'punch') bump('punch');
       if (a === 'grab') bump('grabc');
       if (a === 'head') bump('head');
+      if (a === 'heavy') bump('heavy');
       if (a === 'use') { bump('use'); input.useHold = true; }
       if (a === 'drop') bump('drop');
       if (a === 'v') bump('v');
@@ -793,7 +818,7 @@
     if (a === 'use') input.useHold = false;
   }
   document.addEventListener('mousedown', (e) => {
-    if (S.mode !== 'game' || document.pointerLockElement !== canvas) return;
+    if (S.mode !== 'game' || (document.pointerLockElement !== canvas && !(freeMouse() && e.target === canvas))) return;
     press('Mouse' + e.button);
   });
   document.addEventListener('mouseup', (e) => release('Mouse' + e.button));
@@ -805,6 +830,7 @@
     if (e.key === 'Escape') {
       const open = [...document.querySelectorAll('.ov:not(.hidden)')].filter((o) => !['pause', 'result', 'shop', 'vote'].includes(o.id));
       if (open.length) { open[open.length - 1].classList.add('hidden'); e.preventDefault(); return; }
+      if (S.noLock && S.mode === 'game' && !S.ended && !S.shopOpen) { if ($('pause').classList.contains('hidden')) openPause(); else $('bResume').click(); e.preventDefault(); return; }
     }
     if (S.mode === 'game' && (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
     press(e.code);
@@ -844,7 +870,7 @@
     if (document.fullscreenElement || document.webkitFullscreenElement) return;
     try {
       const r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: 'hide' });
-      const lock = () => { try { const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } catch (e) { /* noop */ } };
+      const lock = () => { try { const o = window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } catch (e) { /* noop */ } };
       if (r && r.then) r.then(lock).catch(() => {}); else lock();
     } catch (e) { /* noop */ }
   }
@@ -856,9 +882,18 @@
     show('tStick', false);
     document.querySelectorAll('#touch .tb.on, #touch .skill.on').forEach((b) => b.classList.remove('on'));
   }
-  function checkRotate() { show('rotate', S.mobile && S.mode === 'game' && window.innerHeight > window.innerWidth * 1.05); }
+  function checkRotate() {
+    const portrait = S.mobile && S.mode === 'game' && window.innerHeight > window.innerWidth * 1.05;
+    show('rotate', portrait);
+    // 縦向きの間は（ひとりプレイなら）ゲームを止める。横に戻したら一時停止メニューから再開
+    if (portrait && S.role === 'solo' && !S.ended) { S.paused = true; S.rotPause = true; touchReset(); }
+    else if (!portrait && S.rotPause) { S.rotPause = false; if (S.mode === 'game' && !S.ended) openPause(); }
+  }
+  // 向きを変えている途中も殴られないよう、回転が始まった瞬間に止める
+  function rotStart() { if (S.mobile && S.mode === 'game' && S.role === 'solo' && !S.ended) { S.paused = true; S.rotPause = true; touchReset(); } setTimeout(checkRotate, 400); }
   window.addEventListener('resize', checkRotate);
-  window.addEventListener('orientationchange', () => setTimeout(checkRotate, 300));
+  window.addEventListener('orientationchange', rotStart);
+  try { if (window.screen.orientation) window.screen.orientation.addEventListener('change', rotStart); } catch (e) { /* noop */ }
   const tl = $('touch');
   // タッチした場所で何を操作するか決める
   function touchTarget(el) {
@@ -927,7 +962,7 @@
   }
   tl.addEventListener('pointerup', tEnd); tl.addEventListener('pointercancel', tEnd); tl.addEventListener('lostpointercapture', tEnd);
   tl.addEventListener('contextmenu', (e) => e.preventDefault());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) touchReset(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { touchReset(); if (S.mode === 'game' && S.role === 'solo' && !S.ended && !S.paused) openPause(); } });
 
   applyMobile(); updateKeyTexts();
   function buildInput() {
@@ -1158,6 +1193,7 @@
         S.acc -= STEP; n++;
         for (const p of g.players) if (p.bot || p.minion) AI.think(g, p, STEP);
         g.step(STEP);
+        if (S.tut) tutTick();
       }
       if (S.acc > STEP) S.acc = 0;
     }
@@ -1233,8 +1269,108 @@
   try { show('logNew', localStorage.getItem('yb_logSeen') !== logLatest()); } catch (e) { /* noop */ }
   $('verTag').textContent = logLatest() ? 'v' + logLatest() : '';
   $('logVerBtn').textContent = logLatest() ? 'v' + logLatest() : '';
+  // ---------- タイトル：シングル／マルチ ----------
+  function titlePane(id) { ['tMain', 'tSingle', 'tMulti'].forEach((k) => show(k, k === id)); }
+  $('bGoSingle').onclick = () => { Sfx.init(); Sfx.play('click'); titlePane('tSingle'); };
+  $('bGoMulti').onclick = () => { Sfx.init(); Sfx.play('click'); titlePane('tMulti'); Hub.start(); };
+  document.querySelectorAll('[data-tback]').forEach((b) => (b.onclick = () => { Sfx.play('click'); titlePane('tMain'); }));
+
+  // ---------- トレーニング（デバッグモード）----------
+  const TRAIN_ITEMS = ['ar', 'sr', 'sg', 'monitor', 'lan', 'chair', 'energy', 'goreisan', 'detox'].filter((k) => ITEMS[k]);
+  const TS = { lvl: 5, dummy: 'stand' };
+  function startTraining(tut) {
+    S.role = 'solo'; S.training = true; S.tut = tut ? { i: 0, n: 0, base: null, done: false } : null; S.ranked = null;
+    const g = new Sim.Game({ training: true, lives: 99, rules: { ...RULE_DEF }, map: 'training', items: [], itemRate: 0 });
+    const me = g.addPlayer({ name: S.name || 'あなた', char: S.char });
+    S.myPid = me.id; S.peerMap.clear();
+    g.start();
+    me.x = 0; me.z = -4; me.y = 1; me.yaw = 0;
+    const d = g.trainAdd('dummy', CHAR_KEYS.find((k) => k !== S.char) || 'ayu', 1, me.id); d.x = 0; d.z = 1; d.y = 1; d.yaw = Math.PI;
+    if (tut) d.dummy = 'stand';
+    S.voteView = null; S.game = g; Render.setMyId(S.myPid);
+    beginGameView();
+    show('tutBar', !!tut); if (tut) tutShow();
+  }
+  $('bTrain').onclick = () => { Sfx.init(); saveName(); S.role = 'solo'; openSelect(() => startTraining(false)); };
+  $('bTut').onclick = () => { Sfx.init(); saveName(); startTraining(true); };
+  function trainToolsShow() {
+    show('bTutSkip2', !!(S.tut && !S.tut.done));
+    const on = S.mode === 'game' && S.training && !S.tut;
+    show('trainTools', on);
+    if (!on) return;
+    const g = S.game, n = g.players.filter((q) => q.dummy).length, b = g.players.filter((q) => q.bot).length;
+    $('trainTools').innerHTML = `<div class="h1" style="font-size:24px">トレーニング</div>
+      <div class="lab">アイテムを出す（目の前に落ちる）</div>
+      <div class="ttgrid">${TRAIN_ITEMS.map((k) => `<button class="ttb" data-it="${k}"><img src="${(itemImg || (itemImg = Render.itemThumbs(GD.SPAWN_ITEMS)))[k] || ''}" alt=""><span>${ITEMS[k].name}</span></button>`).join('')}</div>
+      <div class="lab">相手を出す（いま カカシ${n}・CPU${b}／全員で8人まで）</div>
+      <div class="row wrap"><button class="btn small yel" data-add="dummy">カカシを出す</button><button class="btn small cyan" data-add="bot">CPUを出す</button><button class="btn small white" data-rm="1">最後の1人を消す</button><button class="btn small white" data-rm="all">全員消す</button></div>
+      <div class="lab">CPUの強さ（Lv${TS.lvl}）</div><div class="seg lvl9 tt">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((v) => `<button data-lv="${v}" class="${v === TS.lvl ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="lab">カカシの動き</div><div class="seg tt">${[['stand', '立つ'], ['walk', '歩く'], ['jump', 'ジャンプ'], ['guard', 'ガード']].map(([v, t]) => `<button data-dm="${v}" class="${v === TS.dummy ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="lab">カカシのヘロヘロ値（ふっとびやすさ）</div><div class="seg tt">${[0, 50, 100, 150, 200, 300].map((v) => `<button data-hp="${v}">${v}%</button>`).join('')}</div>
+      <div class="row wrap" style="margin-top:8px"><button class="btn small ${g.trainOpt.tp ? 'pink' : 'white'}" data-tp="1">TP無限・スキル使い放題：${g.trainOpt.tp ? 'ON' : 'OFF'}</button><button class="btn small white" data-me0="1">自分のヘロヘロ値を0に</button></div>`;
+    const T = $('trainTools');
+    T.querySelectorAll('[data-it]').forEach((x) => (x.onclick = () => { g.trainItem(x.dataset.it, S.myPid); Sfx.play('pickup'); toast(ITEMS[x.dataset.it].name + 'を出しました', 900); }));
+    T.querySelectorAll('[data-add]').forEach((x) => (x.onclick = () => {
+      const used = new Set(g.players.map((q) => q.char)), ch = CHAR_KEYS.filter((k) => !used.has(k)); const c = ch.length ? ch[(Math.random() * ch.length) | 0] : CHAR_KEYS[(Math.random() * 8) | 0];
+      const q = g.trainAdd(x.dataset.add, c, TS.lvl, S.myPid); if (!q) return toast('8人までです', 1200);
+      if (q.dummy) q.dummy = TS.dummy; Sfx.play('pickup'); trainToolsShow();
+    }));
+    T.querySelectorAll('[data-rm]').forEach((x) => (x.onclick = () => { g.trainRemove(x.dataset.rm === 'all'); Sfx.play('click'); trainToolsShow(); }));
+    T.querySelectorAll('[data-lv]').forEach((x) => (x.onclick = () => { TS.lvl = +x.dataset.lv; g.players.forEach((q) => { if (q.bot) q.cpu = TS.lvl; }); Sfx.play('click'); trainToolsShow(); }));
+    T.querySelectorAll('[data-dm]').forEach((x) => (x.onclick = () => { TS.dummy = x.dataset.dm; g.trainSet('dummy', TS.dummy); Sfx.play('click'); trainToolsShow(); }));
+    T.querySelectorAll('[data-hp]').forEach((x) => (x.onclick = () => { g.trainSet('hero', +x.dataset.hp); Sfx.play('click'); toast('カカシを' + x.dataset.hp + '%にしました', 900); }));
+    T.querySelector('[data-tp]').onclick = () => { g.trainSet('tp', !g.trainOpt.tp); Sfx.play('click'); trainToolsShow(); };
+    T.querySelector('[data-me0]').onclick = () => { const me = g.players.find((q) => q.id === S.myPid); if (me) { me.hero = 0; me.nextStun = 100; } Sfx.play('click'); };
+  }
+
+  // ---------- チュートリアル ----------
+  const TUT = [
+    { t: '移動', m: () => `${keyMove()}で動いてみよう`, ok: (c) => c.moved > 5 },
+    { t: 'ジャンプ', m: () => `${K('jump')}でジャンプ。空中でもう一度押すと二段ジャンプ`, ok: (c) => c.jumps >= 2 },
+    { t: '弱攻撃', m: () => `カカシに近づいて${K('punch')}で弱攻撃。連打で3段コンボ（3回当てよう）`, ok: (c) => c.hits >= 3 },
+    { t: '強攻撃', m: () => `${K('heavy')}で強攻撃。弱→強でアッパー、弱→弱→強で回し蹴り、空中で強はメテオ`, ok: (c) => c.heavy >= 1 },
+    { t: '掴み・投げ', m: () => `${K('grab')}を長押しで掴む。離すと投げる`, ok: (c) => c.thrown >= 1 },
+    { t: 'ガード', m: () => `${K('guard')}を長押しでガード（1秒）。正面からの攻撃をほぼ防げる`, ok: (c) => c.guard >= 1 },
+    { t: 'スキル', m: () => `${K('s1')}〜${K('s4')}でキャラのスキル。TPを使う（左下のゲージ）`, ok: (c) => c.skill >= 1 },
+    { t: '場外に落とす', m: () => `攻撃でヘロヘロ値（%）がたまるほど遠くへふっとぶ。カカシをステージの外へ落とそう！`, ok: (c) => c.ko >= 1 },
+  ];
+  const keyMove = () => (S.mobile ? '<b class="kk">左スティック</b>' : ['fwd', 'left', 'back', 'right'].map((a) => K(a)).join(''));
+  function tutShow() {
+    const T = S.tut; if (!T) return;
+    if (T.done) { if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { show('pause', false); S.paused = false; }, 50); $('tutStep').textContent = 'クリア！'; $('tutMsg').innerHTML = 'チュートリアル完了！ 好きなだけ練習しよう。<button class="btn small yel" id="bTutTrain">トレーニングへ</button> <button class="btn small white" id="bTutEnd">タイトルへ</button>'; $('bTutTrain').onclick = () => { S.tut = null; show('tutBar', false); requestLock(); toast(`トレーニングモード：${S.mobile ? 'Ⅱボタン' : 'Esc'}でメニュー（アイテム・カカシ・CPUを出せる）`, 3500); }; $('bTutEnd').onclick = () => toTitle(); $('tutProg').innerHTML = ''; $('bTutSkip').classList.add('hidden'); return; }
+    $('bTutSkip').classList.remove('hidden');
+    $('tutStep').textContent = `${T.i + 1}/${TUT.length}　${TUT[T.i].t}`;
+    $('tutMsg').innerHTML = TUT[T.i].m();
+    $('tutProg').innerHTML = TUT.map((_, k) => `<i class="${k < T.i ? 'ok' : k === T.i ? 'now' : ''}"></i>`).join('');
+  }
+  $('bTutSkip').onclick = () => { if (!S.tut) return; Sfx.play('click'); S.tut.done = true; tutShow(); };
+  $('bTutSkip2').onclick = () => { $('bTutSkip').click(); show('pause', false); S.paused = false; };
+  function tutTick() {
+    const T = S.tut; if (!T || T.done || !S.game) return;
+    const g = S.game, me = g.players.find((q) => q.id === S.myPid); if (!me) return;
+    const d = g.players.find((q) => q.dummy);
+    const c = T.c || (T.c = { moved: 0, jumps: 0, hits: 0, heavy: 0, thrown: 0, guard: 0, skill: 0, ko: 0, lx: me.x, lz: me.z, lg: true, lh: d ? d.hero : 0, gt: 0, lf: d ? d.falls : 0 });
+    c.moved += Math.hypot(me.x - c.lx, me.z - c.lz); c.lx = me.x; c.lz = me.z;
+    if (c.lg && !me.ground && me.vy > 3) c.jumps++; if (!me.ground && me.airJ === 0 && !c.dj) { c.dj = true; c.jumps++; } if (me.ground) c.dj = false; c.lg = me.ground;
+    if (d) {
+      if (d.hero > c.lh) { if (me.hvT > 0) c.heavy++; else if (me.punchT > 0) c.hits++; }
+      c.lh = d.hero;
+      if (d.grabbedBy === me.id) c.held = true; if (c.held && !d.grabbedBy) { c.held = false; c.thrown++; }
+      if (d.falls > c.lf) { c.ko++; c.lf = d.falls; d.hero = 0; }
+    }
+    if (me.guard) { c.gt += STEP; if (c.gt > 1) c.guard = 1; } else c.gt = 0;
+    if (me.castT > 0) c.skill = 1;
+    if (T.i === 6 && me.tp < 6) me.tp = 10; // スキルの練習ではTPを補充
+    if (T.i === 7 && d && d.hero < 80) d.hero = 80; // 落としやすくしておく
+    if (TUT[T.i].ok(c)) {
+      T.i++; Sfx.play('pickup');
+      if (T.i >= TUT.length) T.done = true;
+      tutShow();
+    }
+  }
   // ---------- 公開部屋・アカウント・ランクマッチ・ランキング（サーバーなし）----------
   const RANK_RULES = { ...RULE_DEF, mode: 'stime', stock: 3, time: 6, sd: true };
+  const CASUAL_RULES = { ...RULE_DEF, mode: 'stime', stock: 3, time: 7, sd: true };
   function accChip() {
     const a = Account.get();
     if (!a) { $('bAcc').innerHTML = `${ICON('plus', 20)}<span>アカウントを作る</span><small>ランクマッチ・ランキングに参加</small>`; return; }
@@ -1302,25 +1438,74 @@
   }
   $('bAcc').onclick = () => { Sfx.init(); renderAcc(); show('accOv'); };
   // ランキング
-  function renderBoard() {
-    const L = (Hub.view.lb || []).slice().sort((a, b) => b.r - a.r), me = Account.get();
-    $('lbSt').textContent = Hub.status === 'online' ? `ランクマッチをしたことがある人が、レートの高い順に並びます（${L.length}人）` : 'オフライン：前に見たランキングを表示しています';
-    const mi = me ? L.findIndex((e) => e.id === me.id) : -1;
-    $('lbList').innerHTML = L.length ? `<table class="lbt"><tr><th>順位</th><th>名前</th><th>ランク</th><th>レート</th><th>戦績</th></tr>${L.map((e, i) => { const t = Account.tier(e.r); return `<tr class="${me && e.id === me.id ? 'me' : ''}"><td class="rk">${i < 3 ? ICON('trophy', 18) : ''}${i + 1}</td><td><b>${esc(e.n)}</b></td><td><span class="tierb" style="background:${t.color}">${t.name}</span></td><td><b>${e.r}</b></td><td>${e.w}勝${e.l}敗</td></tr>`; }).join('')}</table>`
-      : `<div class="empty">${ICON('star', 48)}<b>まだだれもいません</b><small>ランクマッチで1試合するとランキングに載ります</small></div>`;
-    if (me && mi < 0 && L.length) $('lbSt').textContent += '（あなたはランクマッチで1試合するとランキングに載ります）';
+  // ランキングの種類
+  const kd = (e) => (e.k || 0) / Math.max(1, e.f || 0);
+  const wr = (e) => (e.tw || 0) / Math.max(1, e.tg || 0);
+  const LB_KINDS = [
+    { k: 'rate', name: 'レート', ok: (e) => e.g > 0, sort: (e) => e.r, val: (e) => `<b>${e.r}</b>`, sub: (e) => `${e.w}勝${e.l}敗`, note: 'ランクマッチのレート' },
+    { k: 'wins', name: '勝利数', ok: (e) => (e.tw || e.w) > 0, sort: (e) => e.tw || e.w || 0, val: (e) => `<b>${e.tw || e.w || 0}</b>勝`, sub: (e) => `${e.tg || e.g || 0}試合`, note: 'ランク＋カジュアルの通算勝利数' },
+    { k: 'wr', name: '勝率', ok: (e) => (e.tg || 0) >= 5, sort: wr, val: (e) => `<b>${Math.round(wr(e) * 100)}</b>%`, sub: (e) => `${e.tw || 0}/${e.tg || 0}`, note: '5試合以上した人の勝率' },
+    { k: 'kills', name: 'キル数', ok: (e) => (e.k || 0) > 0, sort: (e) => e.k || 0, val: (e) => `<b>${e.k || 0}</b>`, sub: (e) => `${e.tg || 0}試合`, note: '通算で相手を落とした回数' },
+    { k: 'kd', name: 'キルデス比', ok: (e) => (e.tg || 0) >= 3, sort: kd, val: (e) => `<b>${kd(e).toFixed(2)}</b>`, sub: (e) => `${e.k || 0}キル/${e.f || 0}デス`, note: '3試合以上した人の（キル÷落ちた回数）' },
+    { k: 'streak', name: '最高連勝', ok: (e) => (e.bs || 0) > 0, sort: (e) => e.bs || 0, val: (e) => `<b>${e.bs || 0}</b>連勝`, sub: (e) => (e.st ? `いま${e.st}連勝中` : ''), note: 'ランクマッチの最高連勝数' },
+  ];
+  let lbKind = 'rate';
+  function lbRows(kind, max) {
+    const K = LB_KINDS.find((x) => x.k === kind) || LB_KINDS[0];
+    return (Hub.view.lb || []).filter(K.ok).sort((a, b) => K.sort(b) - K.sort(a)).slice(0, max || 200);
   }
+  function renderBoard() {
+    const K = LB_KINDS.find((x) => x.k === lbKind), me = Account.get(), L = lbRows(lbKind);
+    $('lbTabs').innerHTML = LB_KINDS.map((x) => `<button class="${x.k === lbKind ? 'on' : ''}" data-k="${x.k}">${x.name}</button>`).join('');
+    $('lbTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { lbKind = b.dataset.k; Sfx.play('click'); renderBoard(); }));
+    $('lbSt').textContent = (Hub.status === 'online' ? '' : 'オフライン：前に見たランキングです。') + K.note + `（${L.length}人）`;
+    $('lbList').innerHTML = L.length ? `<table class="lbt"><tr><th>順位</th><th>名前</th><th>ランク</th><th>${K.name}</th><th></th></tr>${L.map((e, i) => { const t = Account.tier(e.r); return `<tr class="${me && e.id === me.id ? 'me' : ''}"><td class="rk">${i < 3 ? ICON('trophy', 18) : ''}${i + 1}</td><td><b>${esc(e.n)}</b></td><td>${e.g ? `<span class="tierb" style="background:${t.color}">${t.name}</span>` : '<small>-</small>'}</td><td>${K.val(e)}</td><td><small>${K.sub(e)}</small></td></tr>`; }).join('')}</table>`
+      : `<div class="empty">${ICON('star', 48)}<b>まだだれもいません</b><small>アカウントを作ってランクマッチかカジュアルマッチで遊ぶと載ります</small></div>`;
+  }
+  // 横長の画面：左右の空きにランキング掲示板
+  let sideKind = 1;
+  function renderSide() {
+    if (S.mode && S.mode !== 'title') return;
+    const wide = window.innerWidth >= 1250;
+    $('sideL').classList.toggle('on', wide); $('sideR').classList.toggle('on', wide);
+    if (!wide) return;
+    const me = Account.get();
+    const box = (K, n) => { const L = lbRows(K.k, n); return `<div class="sbh">${ICON('trophy', 22)}<b>${K.name}ランキング</b></div>${L.length ? `<ol>${L.map((e, i) => `<li class="${me && e.id === me.id ? 'me' : ''}"><span class="sr">${i + 1}</span><span class="sn">${esc(e.n)}</span><span class="sv">${K.val(e)}</span></li>`).join('')}</ol>` : '<div class="sbe">まだだれもいません</div>'}`; };
+    $('sideL').innerHTML = box(LB_KINDS[0], 10) + `<div class="sbf">${Hub.status === 'online' ? `<i class="dot on"></i>${Hub.view.online || 1}人がオンライン` : '<i class="dot"></i>オンラインにつないでいます…'}</div>`;
+    const K2 = LB_KINDS[sideKind];
+    $('sideR').innerHTML = box(K2, 10) + `<div class="sbf">${LB_KINDS.slice(1).map((x, i) => `<i class="pg ${i + 1 === sideKind ? 'on' : ''}"></i>`).join('')}</div>`;
+  }
+  setInterval(() => { sideKind = (sideKind % (LB_KINDS.length - 1)) + 1; renderSide(); }, 7000);
+  window.addEventListener('resize', renderSide);
+  Hub.on('lb', renderSide); Hub.on('status', renderSide); Hub.on('rooms', renderSide);
+  setTimeout(renderSide, 300);
   $('bBoard').onclick = () => { Sfx.init(); Hub.start(); Hub.refresh(); renderBoard(); show('lbOv'); };
   // ランクマッチ
   let rq = null; // 待っている状態
+  let rqMode = 'rank'; // rank | casual
   function renderRank() {
     const a = Account.get(), B = $('rankBody');
+    $('rankTitle').textContent = rqMode === 'casual' ? 'カジュアルマッチ' : 'ランクマッチ';
+    if (rqMode === 'casual') {
+      if (!rq) {
+        B.innerHTML = `<p class="tiny">ランクに関係なく、いまマッチングしている人と気軽に対戦します（2〜4人）。レートは変わりません。勝利数・撃墜数はアカウントの戦績に入ります${a ? '' : '（アカウントがなくても遊べます）'}。<br>ルール：3機・7分・アイテムふつう</p>
+          <div class="tiny">${Hub.status === 'online' ? `いま待っている人：${Hub.view.q || 0}人` : 'オンラインにつないでいます…'}</div>
+          <button class="btn cyan big" id="rkGo" ${Hub.status === 'online' ? '' : 'disabled'}>マッチングを始める</button>`;
+        $('rkGo').onclick = async () => { saveName(); if (!(await Hub.queue('casual', S.name))) return; rq = { at: Date.now() }; Sfx.play('pickup'); renderRank(); };
+        return;
+      }
+      const sec = Math.floor((Date.now() - rq.at) / 1000);
+      B.innerHTML = `<div class="mmwait"><div class="spin"></div><b>${rq.found ? '対戦相手が見つかりました！' : '対戦相手をさがしています…'}</b><small>${rq.found ? `vs ${esc(rq.found.n)}　部屋につないでいます…` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}　・待っている人 ${Hub.view.q || 0}人（2人以上そろうと始まります）`}</small></div>
+        ${rq.found ? '' : '<button class="btn white" id="rkStop">やめる</button>'}`;
+      const sb = $('rkStop'); if (sb) sb.onclick = () => { Hub.unqueue(); rq = null; renderRank(); };
+      return;
+    }
     if (!a) { B.innerHTML = `<p>ランクマッチにはアカウントが必要です（このブラウザに保存されるだけで、登録やメールは不要）。</p><button class="btn pink" id="rkAcc">アカウントを作る</button>`; $('rkAcc').onclick = () => { show('rankOv', false); renderAcc(); show('accOv'); }; return; }
     const t = Account.tier(a.r);
     const rule = `1対1・3機・6分（時間切れは残りストック、同点はサドンデス）・アイテム少なめ`;
     if (!rq) {
       B.innerHTML = `<div class="acccard sm"><div class="tierbig" style="background:${t.color}">${ICON('trophy', 32)}<b>${t.name}</b></div><div class="accinfo"><div class="ar"><b>${esc(a.name)}</b>　レート <b>${Math.round(a.r)}</b></div><small>${a.w}勝 ${a.l}敗</small></div></div>
-        <p class="tiny">レートが近い人と自動でマッチします。勝つとレートが上がり、負けると下がります。<br>ルール：${rule}</p>
+        <p class="tiny">レートが近い人と自動でマッチします。勝つとレートが上がり、負けると下がります。<b>連勝するとボーナス</b>（2連勝目から上がり幅+10%ずつ、最大+50%）${a.st >= 1 ? `　<b class="streak">いま${a.st}連勝中！</b>` : ''}<br>ルール：${rule}</p>
         <div class="tiny">${Hub.status === 'online' ? `いまランク待ちの人：${Hub.view.q || 0}人` : 'オンラインにつないでいます…'}</div>
         <button class="btn pink big" id="rkGo" ${Hub.status === 'online' ? '' : 'disabled'}>マッチングを始める</button>`;
       $('rkGo').onclick = async () => { if (!(await Hub.queue())) return; rq = { at: Date.now() }; Sfx.play('pickup'); renderRank(); };
@@ -1332,19 +1517,20 @@
     }
   }
   setInterval(() => { if (rq && !rq.found && !$('rankOv').classList.contains('hidden')) renderRank(); }, 1000);
-  $('bRank').onclick = () => { Sfx.init(); Hub.start(); renderRank(); show('rankOv'); };
+  $('bRank').onclick = () => { if (rq) return show('rankOv'); rqMode = 'rank'; Sfx.init(); Hub.start(); renderRank(); show('rankOv'); };
+  $('bCasual').onclick = () => { if (rq) return show('rankOv'); rqMode = 'casual'; Sfx.init(); Hub.start(); renderRank(); show('rankOv'); };
   $('bRankClose').onclick = () => { if (rq && !rq.found) { Hub.unqueue(); rq = null; } show('rankOv', false); };
   Hub.on('match', async (m) => {
     if (!rq || rq.found) return;
     rq.found = m.opp; renderRank(); Sfx.play('phase');
-    S.ranked = { opp: m.opp, code: m.code, host: m.host };
+    S.ranked = { opp: m.opp, code: m.code, host: m.host, casual: m.mode === 'casual', n: m.n || 2 };
     try {
       if (m.host) {
         await Net.host(m.code);
         S.role = 'host'; S.code = m.code; S.pub = false; setupHostNet();
         S.rankBak = { rules: S.lobby.rules, items: S.lobby.items, itemRate: S.lobby.itemRate, cpu: S.lobby.cpu, mode: S.lobby.mode };
-        Object.assign(S.lobby, { rules: { ...RANK_RULES }, lives: 3, items: GD.SPAWN_ITEMS.slice(), itemRate: 1, cpu: 0, mode: 0 });
-        S.rankWait = setTimeout(() => { if (S.ranked && S.lobby.members.length < 2) { toast('相手がつながりませんでした', 2500); toTitle(); } }, 30000);
+        Object.assign(S.lobby, S.ranked.casual ? { rules: { ...CASUAL_RULES }, lives: 3, items: GD.SPAWN_ITEMS.slice(), itemRate: 2, cpu: 0, mode: 0 } : { rules: { ...RANK_RULES }, lives: 3, items: GD.SPAWN_ITEMS.slice(), itemRate: 1, cpu: 0, mode: 0 });
+        S.rankWait = setTimeout(() => { if (S.ranked && S.lobby.members.length < 2) { toast('相手がつながりませんでした', 2500); toTitle(); } else rankAutoStart(true); }, 30000);
       } else {
         setupClientNet();
         let ok = false;
@@ -1376,6 +1562,8 @@
     if (!S.ranked || S.role !== 'host' || S.mode === 'game') return;
     clearTimeout(S.rankStart);
     if (S.lobby.members.length < 2 || !S.lobby.members.some((m) => m.key === 'me')) return;
+    // カジュアルは全員そろうまで待つ（そろわなくても30秒で始める）
+    if (S.ranked.casual && S.lobby.members.length < S.ranked.n && arguments[0] !== true) { toast(`${S.lobby.members.length}/${S.ranked.n}人そろいました`, 1500); return; }
     clearTimeout(S.rankWait);
     toast('対戦相手がそろいました！8秒後に始まります', 2500);
     S.rankStart = setTimeout(() => { if (S.ranked && S.lobby.members.length >= 2 && S.mode !== 'game') $('bStart').click(); }, 8000);
@@ -1386,10 +1574,12 @@
     try { localStorage.removeItem('yb_rpend'); } catch (e) { /* noop */ }
     const me = s.p.find((p) => p.id === S.myPid);
     const r = res.type === 'draw' || !res.winners.length ? 0.5 : res.winners.includes(S.myPid) ? 1 : 0;
-    const ch = Account.applyResult(S.ranked.opp.r, r, { opp: S.ranked.opp.n, ko: me ? me.k : 0, char: S.char });
+    const info = { opp: S.ranked.opp.n, ko: me ? me.k : 0, falls: me ? Math.max(0, me.k - me.sc) : 0, char: S.char };
+    if (S.ranked.casual) { Account.casualResult(r, info); $('resRank').innerHTML = `カジュアルマッチ：${r === 1 ? '勝ち！' : r === 0 ? '負け' : '引き分け'}（通算 ${Account.get().tw || 0}勝・${Account.get().k || 0}撃墜）`; show('resRank', true); Hub.pushMe(); accChip(); return; }
+    const ch = Account.applyResult(S.ranked.opp.r, r, info);
     if (!ch) return;
     const t = Account.tier(ch.after), t0 = Account.tier(ch.before);
-    $('resRank').innerHTML = `<span class="tierb" style="background:${t.color}">${t.name}</span> レート ${ch.before} → <b>${ch.after}</b> <b class="${ch.diff >= 0 ? 'up' : 'down'}">${ch.diff >= 0 ? '+' : ''}${ch.diff}</b>${t.name !== t0.name ? `<b class="rankup">${ch.after > ch.before ? 'ランクアップ！' : 'ランクダウン…'}</b>` : ''}`;
+    $('resRank').innerHTML = `<span class="tierb" style="background:${t.color}">${t.name}</span> レート ${ch.before} → <b>${ch.after}</b> <b class="${ch.diff >= 0 ? 'up' : 'down'}">${ch.diff >= 0 ? '+' : ''}${ch.diff}</b>${ch.bonus ? `<b class="streak">${ch.streak}連勝ボーナス +${Math.round(ch.bonus * 100)}%</b>` : ''}${t.name !== t0.name ? `<b class="rankup">${ch.after > ch.before ? 'ランクアップ！' : 'ランクダウン…'}</b>` : ''}`;
     show('resRank', true); Hub.pushMe(); accChip();
   }
   accChip(); hubLine();

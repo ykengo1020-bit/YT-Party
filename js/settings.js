@@ -4,8 +4,8 @@ window.Settings = (function () {
   const ACTIONS = [
     ['fwd', '前へ移動', 'KeyW'], ['back', '後ろへ移動', 'KeyS'], ['left', '左へ移動', 'KeyA'], ['right', '右へ移動', 'KeyD'],
     ['jump', 'ジャンプ／崖を登る', 'Space'], ['dash', 'ダッシュ', 'ShiftLeft'],
-    ['punch', 'パンチ（長押しで溜め）', 'Mouse0'], ['grab', '掴む（長押し）・離して投げる', 'Mouse2'],
-    ['head', '頭突き', 'KeyF'], ['guard', 'ガード（長押し）', 'KeyC'],
+    ['punch', '弱攻撃・パンチ（連打でコンボ／長押しで溜め）', 'Mouse0'], ['heavy', '強攻撃（直前の攻撃で技が変わる）', 'KeyC'], ['grab', '掴む（長押し）・離して投げる', 'Mouse2'],
+    ['head', '頭突き', 'KeyR'], ['guard', 'ガード（長押し）', 'KeyF'],
     ['s1', 'スキル1', 'Digit1'], ['s2', 'スキル2', 'Digit2'], ['s3', 'スキル3', 'Digit3'], ['s4', 'スキル4', 'Digit4'],
     ['v', 'キャラ固有アクション', 'KeyV'], ['g', 'リズム（ヒロ専用）', 'KeyG'],
     ['use', 'アイテムを使う（武器も）', 'KeyE'], ['drop', 'アイテムを投げる', 'KeyQ'], ['shop', 'アイテム交換所', 'KeyT'],
@@ -30,7 +30,7 @@ window.Settings = (function () {
     } catch (e) { return false; }
   })();
   // モバイル版でのボタン名
-  const MLABEL = { fwd: 'スティック', back: 'スティック', left: 'スティック', right: 'スティック', jump: 'ジャンプ', dash: 'ダッシュ', punch: 'パンチ', grab: '掴む', head: '頭突き', guard: 'ガード',
+  const MLABEL = { fwd: 'スティック', back: 'スティック', left: 'スティック', right: 'スティック', jump: 'ジャンプ', dash: 'ダッシュ', punch: '弱攻撃', heavy: '強攻撃', grab: '掴む', head: '頭突き', guard: 'ガード',
     s1: 'スキル1', s2: 'スキル2', s3: 'スキル3', s4: 'スキル4', v: '固有', g: 'リズム', use: '使う', drop: '投げ', shop: '交換', camL: '右側ドラッグ', camR: '右側ドラッグ', help: '？', mute: '音' };
   let S = load();
   function load() {
@@ -38,6 +38,9 @@ window.Settings = (function () {
       const j = JSON.parse(localStorage.getItem('yb_settings') || '{}');
       const first = !localStorage.getItem('yb_settings');
       const o = { ...DEF, ...j, keys: { ...DEF.keys, ...(j.keys || {}) } };
+      // 初期キーの変更（ガードC→F、頭突きF→R、強攻撃C）。昔の初期設定のままの人だけ移す
+      if (!j.keyVer && j.keys) { const k = o.keys; if (k.head === 'KeyF' && k.guard === 'KeyC') { k.guard = 'KeyF'; k.head = 'KeyR'; k.heavy = 'KeyC'; } else if (!j.keys.heavy) { const used = new Set(Object.values(k)); k.heavy = used.has('KeyC') ? (used.has('KeyB') ? '' : 'KeyB') : 'KeyC'; } }
+      o.keyVer = 2;
       if (first && TOUCH_DEVICE) { o.shadows = false; o.res = 0.8; } // スマホは最初から軽めの画質
       return o;
     } catch (e) { return JSON.parse(JSON.stringify(DEF)); }

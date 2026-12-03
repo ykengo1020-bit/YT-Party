@@ -9,7 +9,7 @@
 <title>友情ブレイカーズ - 3D乱闘パーティー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3.2">
+<link rel="stylesheet" href="style.css?v=3.3">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -23,22 +23,39 @@
   <div class="panel titlebox">
     <button class="accchip" id="bAcc"></button>
     <div><label class="lab">プレイヤー名</label><input id="name" class="txt" maxlength="10" placeholder="なまえ"></div>
-    <button class="btn" id="bSolo">CPUと遊ぶ（ひとりで）</button>
-    <button class="btn pink" id="bHost">オンラインの部屋を作る</button>
-    <div class="row"><input id="roomIn" class="txt" maxlength="5" placeholder="部屋コード"><button class="btn cyan" id="bJoin" style="flex:0 0 auto">参加</button></div>
-    <div class="row onl"><button class="btn small yel" id="bRooms"><span data-ico="dice"></span>公開部屋をさがす</button><button class="btn small" id="bRank" style="background:#f43f5e;color:#fff"><span data-ico="trophy"></span>ランクマッチ</button><button class="btn small white" id="bBoard"><span data-ico="star"></span>ランキング</button></div>
+    <!-- 最初にシングルかマルチかを選ぶ -->
+    <div class="tpane" id="tMain">
+      <button class="btn modebtn" id="bGoSingle"><span data-ico="heart" data-size="40"></span><b>シングル</b><small>ひとりで遊ぶ：CPU対戦・トレーニング・チュートリアル</small></button>
+      <button class="btn pink modebtn" id="bGoMulti"><span data-ico="dice" data-size="40"></span><b>マルチ</b><small>オンライン：部屋・公開部屋・カジュアル・ランクマッチ</small></button>
+    </div>
+    <div class="tpane hidden" id="tSingle">
+      <div class="tphead"><button class="btn small white" data-tback>← もどる</button><b>シングル</b></div>
+      <button class="btn" id="bSolo">CPUと対戦する</button>
+      <button class="btn yel" id="bTrain">トレーニング<small class="bsub">技・アイテムを試す／カカシやCPUを自由に出せる</small></button>
+      <button class="btn cyan" id="bTut">チュートリアル<small class="bsub">カカシを相手に操作をおぼえる（スキップできる）</small></button>
+    </div>
+    <div class="tpane hidden" id="tMulti">
+      <div class="tphead"><button class="btn small white" data-tback>← もどる</button><b>マルチ</b></div>
+      <button class="btn pink" id="bHost">オンラインの部屋を作る</button>
+      <div class="row"><input id="roomIn" class="txt" maxlength="5" placeholder="部屋コード"><button class="btn cyan" id="bJoin" style="flex:0 0 auto">参加</button></div>
+      <div class="row onl"><button class="btn small yel" id="bRooms"><span data-ico="dice"></span>公開部屋をさがす</button><button class="btn small cyan" id="bCasual"><span data-ico="star"></span>カジュアル</button></div>
+      <div class="row onl"><button class="btn small" id="bRank" style="background:#f43f5e;color:#fff"><span data-ico="trophy"></span>ランクマッチ</button><button class="btn small white" id="bBoard"><span data-ico="star"></span>ランキング</button></div>
+      <div class="tiny">オンライン対戦はブラウザ同士の直接通信です。接続の仲介にPeerJSの無料サーバーを使うのでネット接続が必要です。</div>
+    </div>
     <div class="hubst" id="hubSt"></div>
     <div class="err" id="tErr"></div>
     <div class="row"><button class="btn white small" id="bHelp">操作説明</button><button class="btn white small" id="bRules">ルール説明</button><button class="btn white small" id="bSet">設定</button></div>
     <div class="row mobrow"><button class="btn white small logbtn" id="bLog"><span data-ico="scroll"></span>更新履歴 <b class="lver" id="logVerBtn"></b><span class="newdot hidden" id="logNew">NEW</span></button><button class="btn white small" id="bMobile"></button><button class="btn white small hidden" id="bFull" style="flex:0 0 auto">全画面</button></div>
-    <div class="tiny">オンライン対戦はブラウザ同士の直接通信です。接続の仲介にPeerJSの無料サーバーを使うのでネット接続が必要です。</div>
   </div>
+  <!-- 横長の画面のとき左右の空きに出すランキング掲示板 -->
+  <aside class="sideboard" id="sideL"></aside>
+  <aside class="sideboard" id="sideR"></aside>
 </div>
 
 <!-- キャラ選択 -->
 <div id="select" class="screen hidden">
   <div class="panel">
-    <div class="row" style="justify-content:space-between"><div class="h1" style="flex:0 0 auto">キャラクターを選ぶ</div><button class="btn small" id="bSelOk" style="flex:0 0 auto">これにする！</button></div>
+    <div class="row" style="justify-content:space-between"><button class="btn small white" id="bSelBack" style="flex:0 0 auto">← もどる</button><div class="h1" style="flex:1;text-align:center">キャラクターを選ぶ</div><button class="btn small" id="bSelOk" style="flex:0 0 auto">これにする！</button></div>
     <div class="selwrap"><div class="grid" id="cards"></div><div class="detail" id="detail"></div></div>
   </div>
 </div>
@@ -68,7 +85,7 @@
       </div>
       <div class="row" style="gap:18px;flex-wrap:wrap">
         <div style="flex:0 0 auto"><label class="lab">CPUの数</label><div class="seg" id="segCpu"><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="5">5</button><button data-v="7">7</button></div></div>
-        <div style="flex:0 0 auto"><label class="lab">CPUの強さ</label><div class="seg" id="segLvl"><button data-v="1">よわい</button><button data-v="2" class="on">ふつう</button><button data-v="3">つよい</button></div></div>
+        <div style="flex:0 0 auto"><label class="lab">CPUの強さ <b id="lvlName"></b></label><div class="seg lvl9" id="segLvl"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5" class="on">5</button><button data-v="6">6</button><button data-v="7">7</button><button data-v="8">8</button><button data-v="9">9</button></div></div>
       </div>
     </div>
     <div class="row" style="margin-top:18px">
@@ -118,7 +135,8 @@
   <div id="tTop"><button class="tsm" data-ui="pause">Ⅱ</button><button class="tsm" data-ui="help">？</button><button class="tsm hidden" data-a="shop" id="tShop">交換</button></div>
   <div id="tSkWrap"></div>
   <div id="tBtns">
-    <button class="tb big" data-a="punch" style="--x:20;--y:18;--s:92">パンチ<small>長押しで溜め</small></button>
+    <button class="tb big" data-a="punch" style="--x:20;--y:18;--s:92">弱攻撃<small>連打でコンボ</small></button>
+    <button class="tb" data-a="heavy" style="--x:200;--y:160;--s:64" id="tHeavy">強攻撃</button>
     <button class="tb" data-a="jump" style="--x:128;--y:12;--s:74">ジャンプ</button>
     <button class="tb" data-a="grab" style="--x:30;--y:124;--s:74">掴む<small>離して投げ</small></button>
     <button class="tb sm" data-a="guard" style="--x:216;--y:14;--s:60">ガード</button>
@@ -181,13 +199,14 @@
 
 <!-- ランクマッチ -->
 <div id="rankOv" class="ov hidden"><div class="panel" style="width:min(560px,95vw)">
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="trophy" data-size="32"></span>ランクマッチ</div><button class="btn small" id="bRankClose" style="flex:0 0 auto">とじる</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="trophy" data-size="32"></span><span id="rankTitle">ランクマッチ</span></div><button class="btn small" id="bRankClose" style="flex:0 0 auto">とじる</button></div>
   <div id="rankBody"></div>
 </div></div>
 
 <!-- ランキング -->
 <div id="lbOv" class="ov hidden"><div class="panel" style="width:min(680px,95vw);max-height:92vh;display:flex;flex-direction:column">
   <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="h1" style="flex:0 0 auto;margin:0"><span data-ico="star" data-size="32"></span>ランキング</div><button class="btn small" data-close style="flex:0 0 auto">とじる</button></div>
+  <div class="lbtabs" id="lbTabs"></div>
   <div class="tiny" id="lbSt"></div>
   <div class="lblist" id="lbList"></div>
 </div></div>
@@ -232,7 +251,7 @@
 </div></div>
 
 <!-- 一時停止 -->
-<div id="pause" class="ov hidden"><div class="panel" style="display:flex;flex-direction:column;gap:12px;width:360px">
+<div id="pause" class="ov hidden"><div class="panel" style="display:flex;flex-direction:column;gap:12px;width:360px;max-height:94vh;overflow:auto">
   <div class="h1">一時停止中</div>
   <div class="tiny" id="pauseNote">オンライン対戦中はゲームは止まりません</div>
   <button class="btn" id="bResume">つづける</button>
@@ -241,8 +260,12 @@
   <button class="btn white" id="bRules2">ルール説明</button>
   <button class="btn white" id="bLog2"><span data-ico="scroll"></span>更新履歴</button>
   <button class="btn white hidden" id="bFull2">全画面にする</button>
+  <button class="btn yel hidden" id="bTutSkip2">チュートリアルをスキップ</button>
   <button class="btn white" id="bQuit">タイトルへ戻る</button>
-</div></div>
+</div><div class="panel traintools hidden" id="trainTools"></div></div>
+
+<!-- チュートリアルの案内 -->
+<div id="tutBar" class="hidden"><div class="tstep" id="tutStep"></div><div class="tmsg" id="tutMsg"></div><div class="tprog" id="tutProg"></div><button class="btn small white" id="bTutSkip">スキップ</button></div>
 
 <!-- 結果 -->
 <div id="result" class="ov hidden"><div class="panel res" style="width:640px">
@@ -252,19 +275,19 @@
   <div class="tiny" id="resNote" style="text-align:center;margin-top:8px"></div>
 </div></div>
 
-<script src="vendor/three.min.js?v=3.2"></script>
-<script src="vendor/peerjs.min.js?v=3.2"></script>
-<script src="js/data.js?v=3.2"></script>
-<script src="js/settings.js?v=3.2"></script>
-<script src="js/sim.js?v=3.2"></script>
-<script src="js/ai.js?v=3.2"></script>
-<script src="js/audio.js?v=3.2"></script>
-<script src="js/render.js?v=3.2"></script>
-<script src="js/net.js?v=3.2"></script>
-<script src="js/account.js?v=3.2"></script>
-<script src="js/hub.js?v=3.2"></script>
-<script src="js/changelog.js?v=3.2"></script>
-<script src="js/icons.js?v=3.2"></script>
-<script src="js/main.js?v=3.2"></script>
+<script src="vendor/three.min.js?v=3.3"></script>
+<script src="vendor/peerjs.min.js?v=3.3"></script>
+<script src="js/data.js?v=3.3"></script>
+<script src="js/settings.js?v=3.3"></script>
+<script src="js/sim.js?v=3.3"></script>
+<script src="js/ai.js?v=3.3"></script>
+<script src="js/audio.js?v=3.3"></script>
+<script src="js/render.js?v=3.3"></script>
+<script src="js/net.js?v=3.3"></script>
+<script src="js/account.js?v=3.3"></script>
+<script src="js/hub.js?v=3.3"></script>
+<script src="js/changelog.js?v=3.3"></script>
+<script src="js/icons.js?v=3.3"></script>
+<script src="js/main.js?v=3.3"></script>
 </body>
 </html>

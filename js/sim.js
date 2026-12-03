@@ -16,13 +16,24 @@ window.Sim = (function () {
     return { mx: 0, mz: 0, ay: 0, ap: 0, b: {}, c: {}, sel: 0, useHold: false, buy: null };
   }
 
+  // 強攻撃の種類
+  const HV_IDX = { smash: 1, upper: 2, spin: 3, meteor: 4, tackle: 5 };
+  const HEAVY = {
+    smash:  { name: 'スマッシュ', dur: 0.5, at: 0.24, r: 1.95, cos: 0.1, dmg: 15, kb: 7.5, up: 0.38, cd: 0.75, col: '#fb923c' },
+    upper:  { name: 'アッパー', dur: 0.42, at: 0.13, r: 1.7, cos: 0.2, dmg: 10, kb: 4, up: 1.2, cd: 0.6, col: '#facc15' },
+    spin:   { name: '回し蹴り', dur: 0.5, at: 0.18, r: 2.3, cos: -2, dmg: 13, kb: 7, up: 0.45, cd: 0.8, col: '#f472b6' },
+    meteor: { name: 'メテオ', dur: 0.42, at: 0.15, r: 1.7, cos: -0.3, dmg: 12, kb: 3, up: 0, cd: 0.7, col: '#a78bfa' },
+    tackle: { name: 'タックル', dur: 0.45, at: 0.05, r: 1.3, cos: 0.3, dmg: 10, kb: 6.5, up: 0.32, cd: 0.9, col: '#38bdf8' },
+  };
   class Game {
     constructor(opts) {
       // スマブラ風のルール設定（ロビーの「ルール」画面で変更）
       this.rules = { mode: 'stock', stock: opts.lives || 2, time: 3, kbRate: 1, startHero: 0, tpRate: 1, skills: true, gimmicks: true, mapfx: true, phases: true, events: true, sd: true, ...(opts.rules || {}) };
       const RU = this.rules;
       RU.stock = clamp(RU.stock | 0 || 2, 1, 9); RU.kbRate = clamp(+RU.kbRate || 1, 0.3, 3); RU.tpRate = clamp(+RU.tpRate || 1, 0.25, 5); RU.startHero = clamp(RU.startHero | 0, 0, 999);
-      this.lives = RU.mode === 'time' ? 99 : RU.stock;
+      this.training = !!opts.training; // トレーニング（何度でも復活・勝敗なし）
+      if (this.training) Object.assign(RU, { mode: 'stock', phases: false, events: false, gimmicks: false, mapfx: false });
+      this.lives = RU.mode === 'time' || this.training ? 99 : RU.stock;
       this.timeLimit = RU.mode === 'stock' ? 0 : clamp(+RU.time || 3, 1, 99) * 60;
       this.sd = false;
       this.map = GD.MAPS[opts.map] ? opts.map : 'arena';
@@ -296,6 +307,48 @@ window.Sim = (function () {
       };
       this.players.push(p);
       return p;
+    }
+    // ---------- トレーニング用 ----------
+    get trainOpt() { return this._to || (this._to = { tp: false }); }
+    trainItem(type, near) {
+      const p = this.players.find((q) => q.id === near);
+      const x = p ? p.x + Math.sin(p.yaw) * 2 : 0, z = p ? p.z + Math.cos(p.yaw) * 2 : 0;
+      this.items.push({ id: this.nextId++, type, x, y: (p ? p.y : 0) + 3, z, vy: 0 });
+    }
+    trainAdd(kind, char, lvl, near) {
+      if (this.players.length >= 8) return null;
+      const n = this.players.filter((q) => q.dummy || q.bot).length + 1;
+      const q = this.addPlayer({ name: kind === 'dummy' ? 'カカシ' + n : 'CPU' + n, char, bot: kind !== 'dummy', cpu: lvl || 5 });
+      if (kind === 'dummy') { q.dummy = 'stand'; q.tp = 0; }
+      const p = this.players.find((r) => r.id === near);
+      const a = Math.random() * 6.28, d = 3 + Math.random() * 2;
+      q.x = (p ? p.x : 0) + Math.cos(a) * d; q.z = (p ? p.z : 0) + Math.sin(a) * d; q.y = 6; q.yaw = Math.atan2((p ? p.x : 0) - q.x, (p ? p.z : 0) - q.z);
+      this.emit({ k: 'txt', id: q.id, s: kind === 'dummy' ? 'カカシ登場' : 'CPU登場', c: '#a7f3d0' });
+      return q;
+    }
+    trainRemove(all) {
+      const rm = this.players.filter((q) => (q.dummy || q.bot) && (all || q === this.players.filter((r) => r.dummy || r.bot).pop()));
+      for (const q of rm) { if (q.grabbedBy) { const g = this.players.find((r) => r.id === q.grabbedBy); if (g) g.grab = null; } if (q.grab) this.release(q, false); }
+      for (const r of this.players) if (rm.some((q) => q.id === r.grabbedBy)) r.grabbedBy = null;
+      this.players = this.players.filter((q) => !rm.includes(q));
+    }
+    trainSet(what, v) {
+      for (const q of this.players) {
+        if (what === 'hero' && q.dummy) { q.hero = v; q.nextStun = Math.floor(v / 50) * 50 + 50; }
+        if (what === 'heroAll') { q.hero = v; q.nextStun = Math.floor(v / 50) * 50 + 50; }
+        if (what === 'dummy' && q.dummy) q.dummy = v;
+      }
+      if (what === 'tp') this.trainOpt.tp = !!v;
+    }
+    dummyInput(p) {
+      const inp = emptyInput(); const t = this.t + p.id;
+      if (p.dummy === 'walk') { inp.mx = Math.sin(t * 0.6); inp.mz = Math.cos(t * 0.6); }
+      if (p.dummy === 'jump' && p.ground && Math.sin(t * 2) > 0.9) p.djc = (p.djc || 0) + 1;
+      inp.c.jump = p.djc || 0;
+      const me = this.players.find((q) => !q.dummy && !q.bot); if (me) inp.ay = Math.atan2(me.x - p.x, me.z - p.z);
+      if (p.dummy === 'guard') p.yaw = inp.ay;
+      if (p.dummy === 'guard') inp.b.guard = true;
+      return inp;
     }
     start() {
       const n = this.players.length;
@@ -660,22 +713,23 @@ window.Sim = (function () {
         return { q: best, d: bd, mars };
       };
       if (kind === 'ar') {
-        const r = ray(28, 0.6); const e = [sx + fx * r.d, sy, sz + fz * r.d];
+        const r = ray(30, 0.75); const e = [sx + fx * r.d, sy, sz + fz * r.d];
         this.emit({ k: 'beam', a: [sx + fx * 0.6, sy, sz + fz * 0.6], b: e, c: 0xfde68a, thin: 1 });
-        if (r.q) this.hit(r.q, p, 1.8, 1.5, fx, fz, 0.15);
+        if (r.q) { this.hit(r.q, p, 2.8, 2.6, fx, fz, 0.18); r.q.hitstun = Math.max(r.q.hitstun, 0.12); } // 当て続けると押し出せる
         if (r.mars) this.damageMars(p, 0.5);
         this.emit({ k: 'sfx', n: 'ar' });
       } else if (kind === 'sr') {
-        const r = ray(60, 0.5); const e = [sx + fx * r.d, sy, sz + fz * r.d];
+        const pw = clamp(p.srPow || 1, 0.45, 1); p.srPow = 0;
+        const r = ray(60, 0.7); const e = [sx + fx * r.d, sy, sz + fz * r.d];
         this.emit({ k: 'beam', a: [sx + fx * 0.6, sy, sz + fz * 0.6], b: e, c: 0x93c5fd });
-        if (r.q) this.hit(r.q, p, 35, 10, fx, fz, 0.4, { unblock: true });
-        if (r.mars) this.damageMars(p, 5);
+        if (r.q) this.hit(r.q, p, 32 * pw, 10 * pw, fx, fz, 0.4, { unblock: pw >= 1 });
+        if (r.mars) this.damageMars(p, 5 * pw);
         this.emit({ k: 'sfx', n: 'sr' });
       } else if (kind === 'sg') {
         for (const q of this.players) {
           if (q === p || q.elim) continue;
           const dx = q.x - sx, dz = q.z - sz, d = len2(dx, dz);
-          if (d < 6.5 && (dx * fx + dz * fz) / (d || 1) > 0.8 && Math.abs(q.y - p.y) < 2) this.hit(q, p, 25, 7 * (1 - d / 6.5) + 3, dx, dz, 0.4, { unblock: true });
+          if (d < 5.5 && (dx * fx + dz * fz) / (d || 1) > 0.84 && Math.abs(q.y - p.y) < 2) this.hit(q, p, 16 * (1 - d / 11), 5.5 * (1 - d / 5.5) + 2.5, dx, dz, 0.38); // 近いほど強い・ガードできる
         }
         if (this.marsInFront(p, 6)) this.damageMars(p, 3);
         this.emit({ k: 'blast', x: sx + fx, y: sy, z: sz + fz, yaw: p.yaw });
@@ -703,7 +757,7 @@ window.Sim = (function () {
       if (p.minion) { p.elim = true; p.minion = false; return; }
       p.falls++;
       p.lives--;
-      if (this.rules.mode === 'time' && !this.sd) p.lives = 99; // タイム制はなんどでも復活
+      if ((this.rules.mode === 'time' && !this.sd) || this.training) p.lives = 99; // タイム制・トレーニングはなんどでも復活
       let keepHero = -1;
       if (p.lives <= 0 && p.char === 'wikitto' && !p.voice && p.tp >= 10) {
         p.voice = true; p.tp -= 10; p.lives = 1; keepHero = Math.min(999, Math.max(80, p.hero + 70));
@@ -714,7 +768,7 @@ window.Sim = (function () {
       if (p.lives <= 0) {
         p.elim = true; p.lives = 0;
         this.say(CHARS[p.char].name + '（' + p.name + '） 脱落！', '#f87171');
-      } else p.respawn = 3;
+      } else p.respawn = this.training ? 1.2 : 3;
     }
     doRespawn(p) {
       const c = this.tiles.filter((t) => t.on && !t.gone && t.ring >= 1);
@@ -925,7 +979,8 @@ window.Sim = (function () {
 
       // 勝敗
       const alive = this.players.filter((p) => !p.elim && !p.minion);
-      if (this.teamMode) {
+      if (this.training) { if (this.trainOpt.tp) for (const p of this.players) if (!p.dummy) { p.tp = 30; p.spCD = 0; } }
+      else if (this.teamMode) {
         const teams = new Set(alive.map((p) => p.team));
         if (new Set(this.players.map((p) => p.team)).size >= 2 && teams.size <= 1) {
           if (teams.size === 1) { const t = [...teams][0]; this.finish({ type: 'win', team: t, winners: this.players.filter((p) => p.team === t).map((p) => p.id), text: GD.TEAMS[t].name + 'チームの勝利！' }); }
@@ -938,6 +993,7 @@ window.Sim = (function () {
     }
 
     updatePlayer(p, dt) {
+      if (p.dummy) p.input = this.dummyInput(p);
       const c = CHARS[p.char];
       if (p.elim) return;
       // タイマー類
@@ -997,7 +1053,7 @@ window.Sim = (function () {
       if (ctrlled && !p.ccInit) { p.ccInit = true; p.lastCC = { ...(inp.c || {}) }; }
       if (!ctrlled) p.ccInit = false;
       const E = (k) => { const v = inp.c[k] || 0, l = (ctrlled ? p.lastCC || (p.lastCC = {}) : p.lastC)[k] || 0; (ctrlled ? p.lastCC : p.lastC)[k] = v; return v !== l && v > 0; };
-      const ePunch = E('punch'), eJump = E('jump'), eHead = E('head'), eUse = E('use'), eDrop = E('drop'), eV = E('v'), eG = E('g');
+      const ePunch = E('punch'), eHeavy = E('heavy'), eJump = E('jump'), eHead = E('head'), eUse = E('use'), eDrop = E('drop'), eV = E('v'), eG = E('g');
       const eSk = [E('s1'), E('s2'), E('s3'), E('s4')];
       const b = inp.b || {};
       if (inp.buy && inp.buy.seq !== p.lastBuy) {
@@ -1075,7 +1131,7 @@ window.Sim = (function () {
       // ダッシュ
       if (act && b.dash && p.dashCD <= 0 && !this.disabled(p, 'dash') && !p.grab) {
         const dx = ml > 0.1 ? mx : Math.sin(p.yaw), dz = ml > 0.1 ? mz : Math.cos(p.yaw), dl = len2(dx, dz) || 1;
-        p.vx = (dx / dl) * 14; p.vz = (dz / dl) * 14; p.dashT = 0.18; p.dashCD = 0.9;
+        p.vx = (dx / dl) * 14; p.vz = (dz / dl) * 14; p.dashT = 0.18; p.dashCD = 0.9; p.dashAt = this.t;
         this.emit({ k: 'sfx', n: 'dash' });
       }
       // ガード
@@ -1086,11 +1142,12 @@ window.Sim = (function () {
       const useHeld = !!(b.use || inp.useHold);
       if (weapon && act && (eUse || useHeld) && weapon !== 'monitor') p.yaw = inp.ay;
       if (act && weapon) {
-        if (weapon === 'ar') { if (useHeld && p.fireCD <= 0) { p.fireCD = 0.14; this.fireWeapon(p, 'ar'); } }
+        if (weapon === 'ar') { if (useHeld && p.fireCD <= 0) { p.fireCD = 0.11; this.fireWeapon(p, 'ar'); } }
         else if (weapon === 'sr') {
-          if (useHeld) p.srT += dt;
-          else if (p.srT > 0) { if (p.srT > 0.6) this.fireWeapon(p, 'sr'); p.srT = 0; }
-        } else if (weapon === 'sg') { if (eUse && p.fireCD <= 0) { p.fireCD = 0.7; this.fireWeapon(p, 'sg'); } }
+          // 押している間に溜まり、満タンで自動発射。途中で離しても（少し弱く）撃てる
+          if (useHeld && p.fireCD <= 0) { p.srT += dt; if (p.srT >= 0.8) { p.srPow = 1; this.fireWeapon(p, 'sr'); p.srT = 0; p.fireCD = 0.5; } }
+          else if (p.srT > 0) { if (p.srT > 0.15) { p.srPow = 0.45 + (p.srT / 0.8) * 0.55; this.fireWeapon(p, 'sr'); p.fireCD = 0.5; } p.srT = 0; }
+        } else if (weapon === 'sg') { if (eUse && p.fireCD <= 0) { p.fireCD = 0.85; this.fireWeapon(p, 'sg'); } }
         else if (weapon === 'monitor' && eUse && p.fireCD <= 0) {
           p.fireCD = 0.55; p.punchT = 0.3; p.punchSide = 1; p.yaw = lerpAngle(p.yaw, inp.ay, 0.6);
           let any = false;
@@ -1147,6 +1204,46 @@ window.Sim = (function () {
         }
       } else if (!b.punch) { p.holdPunch = 0; p.charging = 0; }
       if (p.dropkick) p.dropkick = Math.max(0, p.dropkick - dt);
+
+      // 強攻撃：直前の攻撃の順番・状態で技が変わる
+      //  強だけ=スマッシュ / 弱→強=アッパー / 弱→弱→強=回し蹴り / 空中で強=メテオ / ダッシュ中に強=タックル
+      p.heavyCD = Math.max(0, (p.heavyCD || 0) - dt);
+      if (act && eHeavy && p.heavyCD <= 0 && !p.guard && !(p.hvT > 0) && !this.disabled(p, 'punch')) {
+        const comboOk = this.t - (p.comboT || -9) < 1.0;
+        const kind = !p.ground ? 'meteor' : p.dashT > 0 || this.t - (p.dashAt || -9) < 0.25 ? 'tackle' : comboOk && (p.combo || 0) >= 2 ? 'spin' : comboOk && (p.combo || 0) >= 1 ? 'upper' : 'smash';
+        const D = HEAVY[kind];
+        p.hvKind = kind; p.hvT = D.dur; p.hvHit = false; p.heavyCD = D.cd; p.punchT = 0; p.combo = 0;
+        p.yaw = lerpAngle(p.yaw, inp.ay, 0.7);
+        if (kind === 'meteor') { p.vy = Math.max(p.vy, 2.5); }
+        this.emit({ k: 'sfx', n: 'swing2' });
+        if (kind !== 'smash') this.emit({ k: 'txt', id: p.id, s: D.name, c: D.col });
+      }
+      if (p.hvT > 0) {
+        const D = HEAVY[p.hvKind], el = D.dur - p.hvT;
+        p.hvT -= dt;
+        if (p.hvKind === 'tackle' && el < 0.3) { p.vx = Math.sin(p.yaw) * 15; p.vz = Math.cos(p.yaw) * 15; }
+        if (p.hvKind === 'smash' && el > 0.18 && el < 0.26 && p.ground) { p.vx += Math.sin(p.yaw) * 30 * dt; p.vz += Math.cos(p.yaw) * 30 * dt; }
+        const window_ = p.hvKind === 'tackle' ? el > 0.05 && el < 0.32 : el >= D.at;
+        if (!p.hvHit && window_) {
+          const cands = p.hvKind === 'spin' ? this.targetsInFront(p, D.r, -2) : this.targetsInFront(p, D.r, D.cos);
+          if (p.hvKind !== 'tackle' || cands.length) {
+            p.hvHit = true;
+            if (p.hvKind === 'spin') this.emit({ k: 'wave', x: p.x, y: p.y + 0.6, z: p.z, r: 3.2, c: 0xf472b6 });
+            else this.emit({ k: 'swing', id: p.id, s: p.punchSide, c: 1, f: 1, x: p.x, y: p.y, z: p.z, yw: p.yaw });
+            let any = false;
+            const pm = this.powerMul(p);
+            for (const q of cands) {
+              if (q.gBug > 0) q.gFree = (q.gFree || 0) + 1;
+              const ok = this.hit(q, p, D.dmg, D.kb * pm, q.x - p.x, q.z - p.z, D.up);
+              if (ok && p.hvKind === 'meteor') { q.vy = -Math.min(26, 6 + q.hero * 0.08); q.vx *= 0.4; q.vz *= 0.4; }
+              if (ok && p.hvKind === 'upper') { q.vx *= 0.35; q.vz *= 0.35; q.vy = Math.max(q.vy, 11 + q.hero * 0.03); }
+              any = ok || any;
+            }
+            if (this.marsInFront(p, D.r + 0.2)) { this.damageMars(p, 2); any = true; }
+            if (any) { this.emit({ k: 'sfx', n: 'hit2' }); if (p.hvKind === 'tackle') { p.vx *= 0.2; p.vz *= 0.2; p.hvT = Math.min(p.hvT, 0.15); } }
+          }
+        }
+      }
 
       // 頭突き
       if (act && eHead && p.headCD <= 0) {
@@ -1378,7 +1475,7 @@ window.Sim = (function () {
           id: p.id, n: p.name, c: p.char, tm: p.team, x: r2(p.x), y: r2(p.y), z: r2(p.z), yw: r2(p.yaw), vy: r2(p.vy),
           h: Math.round(p.hero), l: p.lives, tp: p.tp, k: p.kills, sc: p.kills - p.falls, tk: p.ticket, tkp: p.ticketProg,
           e: p.elim ? 1 : 0, rs: p.respawn > 0 ? r2(p.respawn) : 0, inv: p.inv > 0 ? 1 : 0, mi: p.minion ? 1 : 0, bot: p.bot ? 1 : 0,
-          gr: p.ground ? 1 : 0, pt: r2(p.punchT), ps: p.punchSide, ch: r2(p.charging), hd: r2(p.headT), gb: p.grab || 0, gby: p.grabbedBy || 0, cs: p.castT > 0 ? p.castSid : 0, cq: p.castT > 0 ? r2(1 - p.castT / p.castDur) : 0, ga: r2(p.grabAnim || 0), tw: p.throwAnim > 0 ? 1 : 0, tr: p.trail > 0 ? 1 : 0,
+          gr: p.ground ? 1 : 0, pt: r2(p.punchT), hv: p.hvT > 0 ? HV_IDX[p.hvKind] : 0, hq: p.hvT > 0 ? r2(1 - p.hvT / HEAVY[p.hvKind].dur) : 0, ps: p.punchSide, ch: r2(p.charging), hd: r2(p.headT), gb: p.grab || 0, gby: p.grabbedBy || 0, cs: p.castT > 0 ? p.castSid : 0, cq: p.castT > 0 ? r2(1 - p.castT / p.castDur) : 0, ga: r2(p.grabAnim || 0), tw: p.throwAnim > 0 ? 1 : 0, tr: p.trail > 0 ? 1 : 0,
           ld: p.ledge ? 1 : 0, sn: r2(p.stun), hs: p.hitstun > 0 ? 1 : 0, gd: p.guard ? 1 : 0, ds: p.dashT > 0 ? 1 : 0, sy: p.scy > 0 ? 1 : 0, cr: p.crouchT > 0 ? 1 : 0,
           st: Object.keys(p.st).map((k) => [k, r2(p.st[k].t), p.st[k].lv, p.st[k].dis || '']),
           bf: Object.keys(p.buffs).filter((k) => typeof p.buffs[k] === 'number' || k === 'ken').map((k) => [k, r2(typeof p.buffs[k] === 'number' ? p.buffs[k] : p.buffs[k].t), k === 'ken' ? p.buffs.ken.k : 0]),

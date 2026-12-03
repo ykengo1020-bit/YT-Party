@@ -219,7 +219,7 @@ window.Render = (function () {
       for (const zz of [-DECO_R - 6, DECO_R + 6]) { for (const dz of [-0.7, 0.7]) box(200, 0.15, 0.12, rail, 0, -6, zz + dz); for (let x = -100; x <= 100; x += 1.5) box(0.3, 0.12, 2.2, sl, x, -6.12, zz); box(200, 0.5, 6, S(0x6b6b6b, { r: 1 }), 0, -6.5, zz); }
       M(new THREE.CircleGeometry(200, 40), S(0x7c8a6b, { r: 1 }), 0, -18, 0, g).rotation.x = -Math.PI / 2;
       for (let k = 0; k < 12; k++) { const x = -60 + k * 11, zz = (k % 2 ? 1 : -1) * (DECO_R + 2); rod([x, -6, zz], [x, 6, zz], 0.25, S(0x374151), g); M(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff7c2 }), x, 6.4, zz, g); }
-      const sign = M(new THREE.PlaneGeometry(14, 3.7), new THREE.MeshBasicMaterial({ map: labelTex('stsign', 384, 100, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#16a34a'; c.fillRect(0, 70, w, 30); c.fillStyle = '#111'; c.font = 'bold 48px sans-serif'; c.textAlign = 'center'; c.fillText('ゆうじょう', w / 2, 56); c.fillStyle = '#fff'; c.font = 'bold 20px sans-serif'; c.fillText('YUJO  ←ブレイカーズ　　ライバル→', w / 2, 92); }), side: THREE.DoubleSide }), 0, 10, -DECO_R - 2, g);
+      const sign = M(new THREE.PlaneGeometry(14, 3.7), new THREE.MeshBasicMaterial({ map: labelTex('stsign', 384, 100, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#16a34a'; c.fillRect(0, 70, w, 30); c.fillStyle = '#111'; c.font = 'bold 48px sans-serif'; c.textAlign = 'center'; c.fillText('ゆうじょう', w / 2, 56); c.fillStyle = '#fff'; c.font = 'bold 20px sans-serif'; c.fillText('YUJO  ←ブレイカーズ　　　まんなか→', w / 2, 92); }), side: THREE.DoubleSide }), 0, 10, -DECO_R - 2, g);
       rod([-6, -6, -DECO_R - 2], [-6, 8.2, -DECO_R - 2], 0.22, S(0x374151), g); rod([6, -6, -DECO_R - 2], [6, 8.2, -DECO_R - 2], 0.22, S(0x374151), g);
     } else if (kind === 'westown') {
       M(new THREE.CircleGeometry(220, 40), S(0xe0b277, { r: 1 }), 0, -18, 0, g).rotation.x = -Math.PI / 2;
@@ -345,7 +345,9 @@ window.Render = (function () {
       } else if (f.type === 'tornado') {
         const g = new THREE.Group(); hzGroup.add(g); hzObj.tornado = g;
         for (let i = 0; i < 9; i++) { const r = 0.6 + i * 0.45; const t = M(new THREE.TorusGeometry(r, 0.12 + i * 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.55 - i * 0.03, depthWrite: false }), 0, i * 0.9, 0, g); t.rotation.x = Math.PI / 2; t.userData.sp = 3 + (9 - i) * 0.6; }
-        const cone = M(new THREE.ConeGeometry(4.5, 9, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), 0, 4.2, 0, g); cone.rotation.x = Math.PI; cone.userData.sp = 4;
+        const stc = document.createElement('canvas'); stc.width = 128; stc.height = 64; { const q = stc.getContext('2d'); q.fillStyle = '#9ca3af'; q.fillRect(0, 0, 128, 64); q.strokeStyle = '#f8fafc'; q.lineWidth = 5; for (let k = -64; k < 192; k += 22) { q.beginPath(); q.moveTo(k, 64); q.lineTo(k + 40, 0); q.stroke(); } }
+        const stTex = new THREE.CanvasTexture(stc); stTex.wrapS = THREE.RepeatWrapping; stTex.repeat.set(3, 1);
+        const cone = M(new THREE.ConeGeometry(4.5, 9, 18, 1, true), new THREE.MeshBasicMaterial({ map: stTex, color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }), 0, 4.2, 0, g); cone.rotation.x = Math.PI; cone.userData.spY = 4; // 円すいは自分の軸（縦軸）で回す
         for (let i = 0; i < 24; i++) { const d = M(new THREE.BoxGeometry(0.15, 0.15, 0.15), toon([0x65a30d, 0x8b5a2b, 0x9ca3af][i % 3]), 0, 0, 0, g); d.userData.debris = [Math.random() * 6.28, 0.8 + Math.random() * 3.5, Math.random() * 8]; }
       }
     }
@@ -374,7 +376,7 @@ window.Render = (function () {
         let n = 0; h.p.forEach((pr) => { for (const [x, z, y] of [[pr[0], pr[1], pr[2]], [pr[3], pr[4], pr[5]]]) { const g = hzObj.portals[n++]; if (!g) continue; g.position.set(x, y, z); g.userData.r1.rotation.y += dt * 1.5; g.userData.disk.quaternion.copy(camera.quaternion); g.userData.disk.material.opacity = 0.3 + Math.sin(now * 4 + n) * 0.1; g.userData.r1.quaternion.copy(camera.quaternion); } });
       } else if (h.k === 'tornado' && hzObj.tornado) {
         const g = hzObj.tornado; g.position.set(h.x, 0, h.z);
-        g.children.forEach((c) => { if (c.userData.sp) c.rotation.z += dt * c.userData.sp; if (c.userData.debris) { const d = c.userData.debris; d[0] += dt * 4; d[2] = (d[2] + dt * 3) % 8; c.position.set(Math.cos(d[0]) * d[1], d[2], Math.sin(d[0]) * d[1]); c.rotation.x += dt * 5; } });
+        g.children.forEach((c) => { if (c.userData.sp) { c.rotation.z += dt * c.userData.sp; c.position.x = Math.sin(now * 2 + c.position.y) * 0.15 * c.position.y * 0.3; } if (c.userData.spY) c.rotation.y += dt * c.userData.spY; if (c.userData.debris) { const d = c.userData.debris; d[0] += dt * 4; d[2] = (d[2] + dt * 3) % 8; c.position.set(Math.cos(d[0]) * d[1], d[2], Math.sin(d[0]) * d[1]); c.rotation.x += dt * 5; } });
       }
     }
   }
@@ -1593,6 +1595,29 @@ window.Render = (function () {
       reach = 1 + 0.5 * e; lean = 0.22 * e; fistS = 1 + 0.35 * e;
     } else ch.lastCharged = false;
     if (p.ch > 0.35) { twist = (p.ps ? -1 : 1) * 0.4; lean = -0.1; ch.lastCharged = true; }
+    // 強攻撃：技ごとのモーション
+    let hvSpin = null;
+    if (p.hv > 0) {
+      punching = true;
+      const q = p.hq || 0, up = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+      if (p.hv === 1) { // スマッシュ：大きく振りかぶって両拳で叩き込む
+        const w = q < 0.45 ? q / 0.45 : 1, hit = q < 0.45 ? 0 : Math.min(1, (q - 0.45) / 0.15);
+        la = ra = up(0.9 * w, -1.8, hit); lz = -0.3; rz = 0.3; twist = up(-0.6 * w, 0.4, hit); lean = up(-0.25 * w, 0.4, hit); reach = 1 + 0.5 * hit; fistS = 1 + 0.6 * hit;
+      } else if (p.hv === 2) { // アッパー：下から突き上げる
+        const t = Math.min(1, q / 0.35);
+        if (p.ps) { la = up(0.9, -3.0, t); ra = 0.4; } else { ra = up(0.9, -3.0, t); la = 0.4; }
+        twist = (p.ps ? 1 : -1) * 0.4 * t; lean = up(0.35, -0.3, t); reach = 1 + 0.4 * t; fistS = 1.3;
+        R.position.y += Math.sin(Math.min(1, q / 0.5) * Math.PI) * 0.45;
+      } else if (p.hv === 3) { // 回し蹴り：腕を広げて一回転
+        la = ra = -0.3; lz = 1.45; rz = -1.45; hvSpin = q * Math.PI * 2.2;
+        ch.legs[0].rotation.x = -1.3 * Math.sin(Math.min(1, q * 1.4) * Math.PI);
+      } else if (p.hv === 4) { // メテオ：両手を組んで振り下ろす
+        const t = Math.min(1, q / 0.4);
+        la = ra = up(-3.0, 0.3, t); lz = -0.15; rz = 0.15; lean = up(-0.3, 0.7, t); fistS = 1.4;
+      } else if (p.hv === 5) { // タックル：肩から突っ込む
+        la = ra = 0.7; lz = 0.3; rz = -0.3; lean = 0.75; twist = 0.5;
+      }
+    }
     if (p.it && GD.ITEMS[p.it].weapon && p.it !== 'monitor') { ra = -1.45; la = -1.3; lz = -0.5; }
     if (p.sn > 0) { la = -2.8 + Math.sin(now * 8) * 0.4; ra = -2.8 + Math.cos(now * 8) * 0.4; }
     if (p.gby) { la = -2.8 + Math.sin(now * 25) * 0.6; ra = -2.8 + Math.cos(now * 25) * 0.6; }
@@ -1603,7 +1628,8 @@ window.Render = (function () {
     if (CP) { if (pa === Rr) { reach = CP.rr; oReach = CP.lr; } else { reach = CP.lr; oReach = CP.rr; } }
     pa.piv.scale.y += (reach - pa.piv.scale.y) * armK; oa.piv.scale.y += (oReach - oa.piv.scale.y) * armK;
     pa.f.scale.setScalar(pa.f.scale.x + (fistS - pa.f.scale.x) * armK); oa.f.scale.setScalar(oa.f.scale.x + (1 - oa.f.scale.x) * armK);
-    if (CP && Math.abs(CP.twist) > 1.2) ch.inner.rotation.y = CP.twist; // 回転は直接
+    if (hvSpin !== null) ch.inner.rotation.y = hvSpin;
+    else if (CP && Math.abs(CP.twist) > 1.2) ch.inner.rotation.y = CP.twist; // 回転は直接
     else ch.inner.rotation.y += (twist - ch.inner.rotation.y) * Math.min(1, dt * (punching ? 30 : 12));
     if (CP) { R.position.y += CP.hop; ch.inner.scale.y *= CP.sq; if (CP.shake) { R.position.x += (Math.random() - 0.5) * CP.shake * 2; R.position.z += (Math.random() - 0.5) * CP.shake * 2; } }
     ch.inner.rotation.x += lean;
@@ -1712,7 +1738,7 @@ window.Render = (function () {
     }
     // 浮き床
     for (const q of M.plats || []) { const px = (q.x / (Sim.TS * n) + 0.5) * 220, pz = (q.z / (Sim.TS * n) + 0.5) * 220, w = (q.w * 2 / (Sim.TS * n)) * 220, d = (q.d * 2 / (Sim.TS * n)) * 220; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(px - w / 2, pz - d / 2, w, d); g.strokeStyle = q.mv ? '#7dd3fc' : 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(px - w / 2, pz - d / 2, w, d); }
-    if (M.fxName || M.rivals) { const t = M.fxName ? '効果：' + M.fxName : 'ライバル風'; g.font = 'bold 15px sans-serif'; const w = g.measureText(t).width + 16; g.fillStyle = M.fxName ? '#7c3aed' : '#ff4d8d'; g.fillRect(0, 0, w, 26); g.fillStyle = '#fff'; g.fillText(t, 8, 19); }
+    if (M.fxName) { const t = '効果：' + M.fxName; g.font = 'bold 15px sans-serif'; const w = g.measureText(t).width + 16; g.fillStyle = M.fxName ? '#7c3aed' : '#ff4d8d'; g.fillRect(0, 0, w, 26); g.fillStyle = '#fff'; g.fillText(t, 8, 19); }
     // マップの効果の目印
     for (const f of M.fx || []) {
       const px = (x) => (x / (Sim.TS * n) + 0.5) * 220;

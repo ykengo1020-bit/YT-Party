@@ -22,9 +22,9 @@ window.GD = (function () {
   const RANDOM_POOL = ['majigire', 'kyouki', 'lag', 'nanchou', 'g5', 'gamechu', 'hagotae', 'hiroyuki', 'takawarai', 'naeochi', 'keyboard'];
 
   const ITEMS = {
-    ar:      { name: 'AR', color: 0x4b5563, weapon: true, ammo: 14, desc: '[使う]長押しで連射' },
-    sr:      { name: 'SR', color: 0x1f2937, weapon: true, ammo: 2, desc: '[使う]長押しで溜め、離して撃つ' },
-    sg:      { name: 'SG', color: 0x7c4a1e, weapon: true, ammo: 4, desc: '[使う]で近距離に特大ふっとび' },
+    ar:      { name: 'AR', color: 0x4b5563, weapon: true, ammo: 22, desc: '[使う]長押しで連射。当て続けると押し出せる' },
+    sr:      { name: 'SR', color: 0x1f2937, weapon: true, ammo: 3, desc: '[使う]長押しで溜め、満タンで自動発射（途中で離しても撃てる）' },
+    sg:      { name: 'SG', color: 0x7c4a1e, weapon: true, ammo: 3, desc: '[使う]で近距離にふっとび。近いほど強い' },
     monitor: { name: 'モニター', color: 0x111827, weapon: true, ammo: 5, desc: '[使う]で振り回してモニターパンチ' },
     detox:   { name: 'デジタルデトックス', color: 0x86efac, desc: '状態異常を解除＋10秒無効' },
     lan:     { name: 'LANケーブル', color: 0x3b82f6, desc: '投げて相手を縛る' },
@@ -154,6 +154,9 @@ window.GD = (function () {
   // 浮き床の座標はワールド座標（1マス=2.6m、中央が0、端が±14.3）。mv があると動く
   const P = (x, z, y, w = 2.6, d = 2.6, mv) => ({ x, z, y, w: w / 2, d: d / 2, mv });
   const MAPS = {
+    // トレーニング専用（投票には出ない）：平らな床と段差・浮き床
+    training: { name: 'トレーニング場', desc: '技やアイテムを試す練習用の広場', hidden: true, tile: (i, j) => (i >= 7 && j >= 7 ? 1.2 : 0),
+      plats: [P(-6.5, -6.5, 2.8, 4.2, 2.6), P(0, -7, 5.0, 2.6, 2.6)] },
     arena: { name: '浮遊アリーナ', desc: '王道の戦場。左右と上に浮き床', tile: (i, j) => {
         const r = Math.min(i, j, 10 - i, 10 - j);
         if (r === 0 && (i === 0 || i === 10) && (j <= 1 || j >= 9)) return null; // 角を欠けさせる
@@ -342,7 +345,7 @@ window.GD = (function () {
       },
       plats: [P(-7.8, -7.8, 3.2, 2.6, 2.6), P(7.8, 7.8, 3.2, 2.6, 2.6)] },
   };
-  const MAP_KEYS = Object.keys(MAPS);
+  const MAP_KEYS = Object.keys(MAPS).filter((k) => !MAPS[k].hidden);
   const TEAMS = [
     { name: '赤', css: '#ef4444', hex: 0xef4444 }, { name: '青', css: '#3b82f6', hex: 0x3b82f6 },
     { name: '緑', css: '#22c55e', hex: 0x22c55e }, { name: '黄', css: '#eab308', hex: 0xeab308 },
